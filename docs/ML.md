@@ -71,7 +71,7 @@ python ml/vision/build_dataset.py --name civic-v0 --zip # merge + rename classes
 
 ## 4. Training (Google Colab, free GPU)
 
-**Easiest:** open [`ml/vision/train_colab.ipynb`](../ml/vision/train_colab.ipynb) in Google Colab (File → Upload notebook), upload `civic-v0.zip` to Google Drive → `MyCityAI/`, choose **T4 GPU** and *Run all*. It resumes after disconnects and saves the model + test metrics to Drive.
+**Easiest:** open https://colab.research.google.com/github/paras6999/MyCityAI/blob/main/ml/vision/train_colab.ipynb → **Runtime → Change runtime type → T4 GPU** → **Runtime → Run all** (allow Google Drive access). The notebook clones the repo, downloads the free datasets, builds `civic-v0`, trains, tests and saves the model + metrics to Drive → `MyCityAI/`. It resumes after disconnects. For a dataset with Roboflow data, upload its zip to Drive → `MyCityAI/` and set `USE_DRIVE_ZIP = True`.
 
 
 Use [`ml/vision/train.py`](../ml/vision/train.py) or these Colab cells (Runtime → Change runtime type → **T4 GPU**):
