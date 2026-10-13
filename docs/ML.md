@@ -73,6 +73,13 @@ python ml/vision/build_dataset.py --name civic-v0 --zip # merge + rename classes
 
 **Easiest:** open https://colab.research.google.com/github/paras6999/MyCityAI/blob/main/ml/vision/train_colab.ipynb → **Runtime → Change runtime type → T4 GPU** → **Runtime → Run all** (allow Google Drive access). The notebook clones the repo, downloads the free datasets, builds `civic-v0`, trains, tests and saves the model + metrics to Drive → `MyCityAI/`. It resumes after disconnects. For a dataset with Roboflow data, upload its zip to Drive → `MyCityAI/` and set `USE_DRIVE_ZIP = True`.
 
+**Kaggle (better for long runs, ~30 free GPU h/week, keeps running with the browser closed):** [`ml/vision/train_kaggle.ipynb`](../ml/vision/train_kaggle.ipynb)
+1. Kaggle account → Settings → **verify phone number** (needed for GPU and internet).
+2. kaggle.com → **Create → New Notebook** → **File → Import Notebook** → paste `https://github.com/paras6999/MyCityAI/blob/main/ml/vision/train_kaggle.ipynb`.
+3. Right panel: **Accelerator → GPU T4 x2** (or P100), **Internet → On**.
+4. **Save Version → Save & Run All (Commit)**. When done: version → **Output** → download `mycityai-yolov8s-v0.pt`, `test_metrics.txt`, `runs/`.
+For a dataset with Roboflow data: upload the zip as a Kaggle Dataset and set `INPUT_ZIP`.
+
 
 Use [`ml/vision/train.py`](../ml/vision/train.py) or these Colab cells (Runtime → Change runtime type → **T4 GPU**):
 
