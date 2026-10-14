@@ -158,6 +158,8 @@ No backend code changes are needed: `labels` maps our class names to complaint c
 | Use | Model | Phase |
 |---|---|---|
 | Is it really fixed? (after-photo check) | Same YOLO model: the problem seen before must be gone, **and** OpenCV feature matching must show the same place (`app/agents/scene.py`) | Phase 5 ✅ |
+| Duplicate complaints described in other words | **paraphrase-multilingual-MiniLM-L12-v2** (sentence-transformers, Apache-2.0, 384 numbers per text, local & free) + English for common romanized Hindi/Marathi words (`app/agents/embeddings.py`). Check: same problem 0.67–0.84, different 0.11–0.34 (threshold 0.6), ~45 ms on CPU | ✅ |
+| Hard cases only (unknown problem, no citizen choice) | Google Gemini (`GEMINI_MODE=fallback`, cached per photo) — paid, optional | ✅ |
 | Police CCTV objects (vehicles, people) | YOLOv8 (COCO) | Phase 9 |
 | Police CCTV actions (accident, fight, crowd) | **V-JEPA 2** (Meta, MIT licence) video model + small classifier trained on e.g. RWF-2000 | Phase 9 |
 
