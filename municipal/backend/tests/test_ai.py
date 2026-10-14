@@ -286,3 +286,9 @@ def test_vectors_from_different_models_fall_back_to_place(client, monkeypatch):
     second = submit(client, citizen_token(client, "+919822222222"), category="pothole", **NEAR_B)
 
     assert second["merged_into_id"] == first["id"]  # compared by place + category only
+
+
+def test_romanized_hindi_marathi_is_put_into_english():
+    assert embeddings.normalise("Pani nahi aala subah se") == "water not came morning since"
+    assert embeddings.normalise("bus stop jawal mota khadda") == "bus stop near big pothole"
+    assert embeddings.normalise("कचरा 3 din") == "कचरा 3 days"  # Devanagari left as it is
