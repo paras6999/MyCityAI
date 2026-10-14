@@ -105,6 +105,15 @@ Owners: **P** = Paras (municipal backend + dashboard) · **F** = Friend (citizen
 
 **Done when:** accident on recorded video → police alert → road closure announcement reaches citizen app.
 
+## Phase 9b — Photo model v1 (ML team, in parallel with Phase 9)
+- [x] v0 trained on Kaggle (pothole + road_crack), deployed: test mAP@0.5 0.42 — **overfits** (train 0.96), see ml/README.md
+- [ ] Collect & label data for all 11 classes (Roboflow Universe + Kolhapur photos), 300–500+ per class, 1,000+ potholes
+- [ ] `build_dataset.py --name civic-v1 --zip` → train on Kaggle with small-data settings (freeze, augmentation)
+- [ ] Narrow the train/test gap; report per-class mAP, confusion matrix, placeholder vs v0 vs v1
+- [ ] Deploy v1 via ml/vision/models.json; share the `.pt` on the team Drive
+
+**Done when:** v1 detects all 11 classes and its test mAP@0.5 is clearly above v0 with a smaller train/test gap.
+
 ## Phase 10 — Testing, evaluation, polish (Weeks 15–16)
 - [ ] Model metrics: YOLO mAP/precision/recall, classifier F1, LSTM MAE/RMSE
 - [ ] Simulation: manual routing vs agent routing time; duplicates prevented

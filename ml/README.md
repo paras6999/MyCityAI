@@ -52,4 +52,18 @@ Caveat: part of the pothole test set comes from the same source as our training 
 
 **Real complaint photos** (backend, `min_confidence` 0.5): pothole photos → 2 potholes found (63–88 %); hills + repaired road → nothing (placeholder said "pothole 49 %"); unrelated street/bus photo → nothing (ours scores it 47 %, hence the 0.5 threshold).
 
-**Next (v1):** more pothole data (Indian roads, Roboflow + Kolhapur photos) — pothole recall 0.31 is the weakest point — and the 9 missing classes.
+**Overfitting check** (same model on each split, CPU, 2026-10-15):
+
+| Split | mAP@0.5 | Precision | Recall | pothole mAP@0.5 | road_crack mAP@0.5 |
+|---|---|---|---|---|---|
+| train (seen in training) | 0.961 | 0.926 | 0.896 | 0.989 | 0.933 |
+| valid (never seen) | 0.447 | 0.534 | 0.431 | 0.341 | 0.553 |
+| test (never seen) | 0.423 | 0.597 | 0.372 | 0.338 | 0.508 |
+
+**v0 overfits**: near-perfect on training photos, ~0.42 on new ones. Worst for potholes (only 325 training boxes, 11 M-parameter model). Validation and test agree, so ~0.42 is a reliable estimate of real-world performance. Usable as a first version (beats the placeholder; the backend only trusts detections ≥ 0.5), not as the final model.
+
+**Next (v1, planned in Phases.md):**
+1. More data — above all 1,000–2,000+ pothole boxes from Indian roads (Roboflow + our Kolhapur photos) — and the 9 missing classes. Biggest fix.
+2. Small-data training settings: `freeze=10` (keep COCO features), stronger augmentation (`mixup`, `copy_paste`, `scale`), try `yolov8n`.
+3. Clean RDD India crack labels (its "pothole" boxes are already dropped).
+4. Test on our own Kolhapur photos for a fair comparison.

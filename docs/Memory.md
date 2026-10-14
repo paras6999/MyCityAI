@@ -54,6 +54,8 @@
 | 2026-10-02 | V-JEPA 2 (Meta, MIT) planned for police CCTV action recognition (fight/accident) in Phase 9 | YOLO sees objects, not actions |
 
 ## Deferred ideas (agreed for later)
+- **Photo model v1** (Phase 9b): v0 overfits (train mAP@0.5 0.96 vs test 0.42, potholes 0.99 vs 0.34) — fix with more data (esp. Indian potholes) + small-data training settings. Details in ml/README.md.
+- Citizen-confirmed complaints as free Kolhapur training data (photo + category confirmed by officer) — future scope.
 - Visible geotag stamp on proof photos (GPS, date/time, complaint code, address printed on the image).
 - Separate **field worker** role: sees only jobs assigned to them, uploads proof from a phone.
 - Device attestation (Google Play Integrity) so a modified app cannot fake photo location.
