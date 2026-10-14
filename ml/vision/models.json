@@ -2,15 +2,21 @@
   "_comment": "Vision models used by municipal/backend (app/agents/vision.py). Owned by the ML team. To deploy your own trained model: copy the .pt file to municipal/backend/models/, add an entry here (labels = your class names -> category from shared/constants.json) and remove the placeholder. See docs/ML.md.",
   "models": [
     {
-      "name": "pothole-hf-placeholder",
-      "status": "placeholder - replace with the team's trained model",
-      "file": "pothole-yolov8s-peterhdd.pt",
-      "download_url": "https://huggingface.co/peterhdd/pothole-detection-yolov8/resolve/main/best.pt",
-      "sha256": "af2ac6ce7bfec72e71643659ac946caf80ced84869e526a60135c457abfbb200",
-      "source": "https://huggingface.co/peterhdd/pothole-detection-yolov8",
-      "license": "Apache-2.0",
-      "labels": { "0": "pothole" },
-      "min_confidence": 0.4
+      "name": "mycityai-v0",
+      "status": "trained by the MyCityAI team on civic-v0 (Kaggle T4, 2026-10-15) - pothole + road_crack only so far",
+      "file": "mycityai-yolov8s-v0.pt",
+      "sha256": "589689368f1d54c58869390bdef1b55c63b372d2807b7acdc711fd00667bc3db",
+      "source": "ml/vision/train_kaggle.ipynb on ml/vision/build_dataset.py civic-v0 (RDD2022 India cracks + pothole set); test mAP@0.5 = 0.432, see ml/README.md",
+      "license": "AGPL-3.0 (Ultralytics) - our weights",
+      "labels": {
+        "pothole": "pothole", "road_crack": "road_damage",
+        "garbage_pile": "garbage", "overflowing_bin": "garbage",
+        "construction_debris": "illegal_dumping", "fallen_tree": "fallen_tree",
+        "broken_streetlight": "streetlight", "waterlogging": "waterlogging",
+        "drain_overflow": "drainage_overflow", "open_manhole": "drainage_overflow",
+        "water_leak": "water_leakage"
+      },
+      "min_confidence": 0.5
     },
     {
       "name": "coco-yolov8n",
