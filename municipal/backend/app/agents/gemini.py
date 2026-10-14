@@ -7,7 +7,11 @@ When the ML team's YOLOv8 weights are ready, a local detector can supply
 `detected_objects` before this call (or replace it for supported categories).
 """
 
+import hashlib
 import logging
+import threading
+import time
+from collections import OrderedDict
 from functools import lru_cache
 
 from google import genai
@@ -73,10 +77,42 @@ def _client() -> genai.Client | None:
     )
 
 
+# The citizen app asks for a preview (/analyze) and then submits the same photo: remember
+# answers for a while so the second request does not pay for a second Gemini call.
+CACHE_SECONDS = 3600
+CACHE_SIZE = 256
+_cache: OrderedDict[str, tuple[float, IssueAnalysis]] = OrderedDict()
+_cache_lock = threading.Lock()
+
+
+def _cache_key(image: bytes, description: str | None) -> str:
+    digest = hashlib.sha256(image)
+    digest.update((description or "").strip().encode())
+    return digest.hexdigest()
+
+
 def analyze_issue(image: bytes, mime_type: str, description: str | None) -> IssueAnalysis | None:
     client = _client()
     if client is None:
         return None
+    key = _cache_key(image, description)
+    with _cache_lock:
+        hit = _cache.get(key)
+        if hit and time.monotonic() - hit[0] < CACHE_SECONDS:
+            _cache.move_to_end(key)
+            return hit[1]
+    result = _analyze_issue(client, image, mime_type, description)
+    if result is not None:
+        with _cache_lock:
+            _cache[key] = (time.monotonic(), result)
+            while len(_cache) > CACHE_SIZE:
+                _cache.popitem(last=False)
+    return result
+
+
+def _analyze_issue(
+    client: genai.Client, image: bytes, mime_type: str, description: str | None
+) -> IssueAnalysis | None:
     try:
         response = client.models.generate_content(
             model=get_settings().gemini_model,

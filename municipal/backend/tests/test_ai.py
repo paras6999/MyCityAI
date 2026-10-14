@@ -2,9 +2,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agents import fallback, gemini
+from app.agents import embeddings, fallback, gemini
 from app.agents.gemini import IssueAnalysis
 from app.agents.priority import compute_priority
+from app.core.config import get_settings
 from app.models import Complaint
 from tests.conftest import auth_header
 from tests.test_complaints import PNG, citizen_token, staff_id, staff_token, submit
@@ -111,12 +112,46 @@ def test_ai_classifies_and_scores_submission(client, monkeypatch):
     assert staff_view["ai"]["detected_objects"] == ["pipe", "water"]
 
 
-def test_citizen_choice_overrides_ai_category(client, monkeypatch):
-    fake_gemini(monkeypatch)
+def test_citizen_choice_skips_paid_gemini_call(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr("app.agents.gemini.analyze_issue", lambda *args: calls.append(args))
     complaint = submit(client, citizen_token(client), category="pipeline_burst")
 
     assert complaint["category"] == "pipeline_burst"
-    assert complaint["ai"]["summary"]  # AI still adds its summary
+    assert calls == []  # GEMINI_MODE=fallback: the citizen already said what it is
+
+
+def test_gemini_mode_off_never_calls_gemini(client, monkeypatch):
+    settings = get_settings().model_copy(update={"gemini_mode": "off"})
+    monkeypatch.setattr("app.agents.orchestrator.get_settings", lambda: settings)
+    calls = []
+    monkeypatch.setattr("app.agents.gemini.analyze_issue", lambda *args: calls.append(args))
+    complaint = submit(client, citizen_token(client), description="garbage pile on road")
+
+    assert calls == []
+    assert complaint["category"] == "garbage"  # free keyword rules
+
+
+def test_same_photo_is_sent_to_gemini_only_once(monkeypatch):
+    analysis = IssueAnalysis(
+        is_civic_issue=True, category="garbage", confidence=0.8, severity=50,
+        summary="Overflowing bin", detected_objects=["bin"], sensitive_location=False,
+    )  # fmt: skip
+    calls = []
+
+    def generate_content(**kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(parsed=analysis, text=None)
+
+    client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+    monkeypatch.setattr("app.agents.gemini._client", lambda: client)
+
+    # preview (/analyze) then submit with the same photo and text
+    assert gemini.analyze_issue(PNG, "image/png", "bin full") == analysis
+    assert gemini.analyze_issue(PNG, "image/png", "bin full") == analysis
+    assert len(calls) == 1
+    gemini.analyze_issue(PNG + b"x", "image/png", "bin full")  # another photo
+    assert len(calls) == 2
 
 
 # --- duplicates --------------------------------------------------------------
@@ -160,7 +195,7 @@ def test_not_merged_when_far_or_different(client, second_fields):
 
 def test_different_text_is_not_merged(client, monkeypatch):
     vectors = iter([[1.0, 0.0], [0.0, 1.0]])
-    monkeypatch.setattr("app.agents.gemini.embed_text", lambda text: next(vectors))
+    monkeypatch.setattr("app.agents.embeddings.embed", lambda text: next(vectors))
     submit(client, citizen_token(client, "+919811111111"), category="pothole", **NEAR_A)
     second = submit(client, citizen_token(client, "+919822222222"), category="pothole", **NEAR_B)
 
@@ -220,3 +255,34 @@ def test_queue_hides_merged_reports_unless_filtered(client):
 
     assert second["id"] not in [c["id"] for c in queue]
     assert [c["id"] for c in merged] == [second["id"]]
+
+
+# --- free local embeddings ------------------------------------------------------------
+
+
+def test_local_embedding_model_is_used_and_normalised(monkeypatch):
+    class FakeModel:
+        def encode(self, text, normalize_embeddings):
+            assert normalize_embeddings
+            return [0.6, 0.8]
+
+    monkeypatch.setattr("app.agents.embeddings._load_local", lambda: FakeModel())
+    gemini_calls = []
+    monkeypatch.setattr("app.agents.gemini.embed_text", lambda text: gemini_calls.append(text))
+
+    assert embeddings.embed("pani nahi aala") == [0.6, 0.8]
+    assert embeddings.embed("   ") is None
+    assert gemini_calls == []  # the paid API is not used
+
+
+def test_embeddings_unavailable_returns_none():
+    assert embeddings.embed("no water since morning") is None  # model blocked in tests
+
+
+def test_vectors_from_different_models_fall_back_to_place(client, monkeypatch):
+    vectors = iter([[1.0, 0.0, 0.0], [0.0, 1.0]])  # old 3-number vector vs new 2-number one
+    monkeypatch.setattr("app.agents.embeddings.embed", lambda text: next(vectors))
+    first = submit(client, citizen_token(client, "+919811111111"), category="pothole", **NEAR_A)
+    second = submit(client, citizen_token(client, "+919822222222"), category="pothole", **NEAR_B)
+
+    assert second["merged_into_id"] == first["id"]  # compared by place + category only

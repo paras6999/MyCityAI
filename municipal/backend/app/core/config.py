@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -35,10 +36,17 @@ class Settings(BaseSettings):
     push_enabled: bool = True
     expo_push_url: str = "https://exp.host/--/api/v2/push/send"
 
-    # AI (Google Gemini). Without a key the keyword fallback classifier is used.
+    # AI (Google Gemini, paid per call). Without a key the free local AI is used.
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-3.8-flash"
     gemini_embedding_model: str = "gemini-embedding-001"
+    # fallback = ask Gemini only when neither the citizen nor our photo model knows the problem
+    # always   = every photo (best summaries, highest cost) · off = never
+    gemini_mode: Literal["fallback", "always", "off"] = "fallback"
+    # Text embeddings for duplicate detection: local = free multilingual model on this server
+    # (requirements-ml.txt), gemini = paid API, off = duplicates by place + category only
+    embedding_backend: Literal["local", "gemini", "off"] = "local"
+    embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     ai_timeout_seconds: int = 20
 
     # Local YOLO photo detection (needs requirements-ml.txt). Models: ml/vision/models.json

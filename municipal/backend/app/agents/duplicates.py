@@ -64,7 +64,9 @@ def find_duplicate(
     """Nearest same-category open complaint; if both have text embeddings they must also match."""
     for candidate in nearby_open_complaints(db, category, lat, lng):
         other = candidate.complaint.embedding
-        if embedding and other and cosine(embedding, other) < TEXT_SIMILARITY_THRESHOLD:
+        # Different lengths = made by a different embedding model: compare place + category only.
+        comparable = embedding and other and len(embedding) == len(other)
+        if comparable and cosine(embedding, other) < TEXT_SIMILARITY_THRESHOLD:
             continue
         return candidate
     return None

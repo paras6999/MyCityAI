@@ -19,9 +19,10 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from sqlalchemy.orm import Session
 
-from app.agents import fallback, gemini, vision
+from app.agents import embeddings, fallback, gemini, vision
 from app.agents.duplicates import find_duplicate
 from app.agents.priority import compute_priority
+from app.core.config import get_settings
 from app.core.constants import category_info
 
 
@@ -59,7 +60,13 @@ def analyze(state: TriageState) -> dict[str, Any]:
     chosen = state.get("chosen_category")
     detections = state.get("detections") or []
     vision_pick = vision.best_category(detections)
-    ai = gemini.analyze_issue(state["image"], state["mime_type"], description)
+    # Gemini is paid per call: by default ask it only when neither the citizen nor our free
+    # photo model knows what the problem is (GEMINI_MODE=fallback).
+    mode = get_settings().gemini_mode
+    if mode == "always" or (mode == "fallback" and not chosen and not vision_pick):
+        ai = gemini.analyze_issue(state["image"], state["mime_type"], description)
+    else:
+        ai = None
 
     # Category: what the citizen picked > what our model saw > Gemini > keywords
     if chosen:
@@ -92,7 +99,7 @@ def analyze(state: TriageState) -> dict[str, Any]:
         "category": category,
         "confidence": confidence,
         "severity": severity,
-        "summary": ai.summary if ai else None,
+        "summary": ai.summary if ai else vision.summarize(category, detections),
         "detected_objects": objects,
         "sensitive_location": bool(ai and ai.sensitive_location)
         or fallback.mentions_sensitive_place(description),
@@ -103,7 +110,7 @@ def analyze(state: TriageState) -> dict[str, Any]:
 
 def embed(state: TriageState) -> dict[str, Any]:
     text = " ".join(filter(None, [state.get("description"), state.get("summary")]))
-    return {"embedding": gemini.embed_text(text)}
+    return {"embedding": embeddings.embed(text)}
 
 
 def check_duplicate(state: TriageState, config: RunnableConfig) -> dict[str, Any]:

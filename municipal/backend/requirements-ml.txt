@@ -2,3 +2,7 @@
 # CPU-only PyTorch keeps the install small; drop the index URL if you have an NVIDIA GPU.
 #   pip install -r requirements-ml.txt --extra-index-url https://download.pytorch.org/whl/cpu
 ultralytics>=8.3,<9
+
+# Free local text embeddings for duplicate detection (app/agents/embeddings.py).
+# The model (~470 MB, multilingual: English / Marathi / Hindi) downloads on first use.
+sentence-transformers>=3,<6

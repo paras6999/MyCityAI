@@ -187,6 +187,17 @@ def best_category(detections: list[Detection]) -> tuple[str, float] | None:
     return top.category, top.confidence
 
 
+def summarize(category: str, detections: list[Detection]) -> str | None:
+    """Short English summary from our own photo model (free alternative to a Gemini summary)."""
+    matching = [d for d in detections if d.category == category]
+    if not matching:
+        return None
+    name = category.replace("_", " ")
+    count = f"{len(matching)} {name}s" if len(matching) > 1 else f"A {name}"
+    best = round(max(d.confidence for d in matching) * 100)
+    return f"{count} detected in the photo by our model ({best}% confidence)"
+
+
 def severity_from(category: str, detections: list[Detection]) -> int:
     """Category default severity, raised for several or large objects of that category."""
     matching = [d for d in detections if d.category == category]

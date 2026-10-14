@@ -6,6 +6,7 @@ import pytest
 
 from app.agents import vision
 from app.agents.vision import Detection
+from app.core.config import get_settings
 from tests.conftest import auth_header
 from tests.test_ai import fake_gemini
 from tests.test_complaints import citizen_token, staff_token, submit
@@ -14,6 +15,11 @@ from tests.test_complaints import citizen_token, staff_token, submit
 @pytest.fixture(autouse=True)
 def media_in_tmp(tmp_path, monkeypatch):
     monkeypatch.setattr("app.services.media.media_root", lambda: tmp_path)
+
+
+def _settings(**changes):
+    settings = get_settings().model_copy(update=changes)
+    return lambda: settings
 
 
 def pothole(confidence=0.9, box=(0.3, 0.6, 0.6, 0.9)):
@@ -122,7 +128,23 @@ def test_yolo_detection_sets_category_and_boxes(client, monkeypatch):
     }
 
 
-def test_yolo_category_beats_gemini_but_keeps_summary(client, monkeypatch):
+def test_yolo_found_it_so_gemini_is_not_paid_for(client, monkeypatch):
+    monkeypatch.setattr("app.agents.vision.detect", lambda image: [pothole(), pothole(0.6)])
+    calls = []
+    monkeypatch.setattr("app.agents.gemini.analyze_issue", lambda *args: calls.append(args))
+    complaint = submit(client, citizen_token(client))
+
+    assert complaint["category"] == "pothole"
+    assert calls == []  # GEMINI_MODE=fallback: our free model already knows
+    assert (
+        complaint["ai"]["summary"]
+        == "2 potholes detected in the photo by our model (90% confidence)"
+    )
+
+
+def test_gemini_mode_always_keeps_yolo_category_and_gemini_summary(client, monkeypatch):
+    monkeypatch.setattr("app.core.config.get_settings", _settings(gemini_mode="always"))
+    monkeypatch.setattr("app.agents.orchestrator.get_settings", _settings(gemini_mode="always"))
     monkeypatch.setattr("app.agents.vision.detect", lambda image: [pothole()])
     fake_gemini(monkeypatch)  # Gemini says water_leakage
     complaint = submit(client, citizen_token(client))

@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.agents import forecast, vision
+from app.agents import embeddings, forecast, vision
 from app.core.config import API_VERSION, get_settings
 from app.core.errors import register_error_handlers
 from app.routes import (
@@ -37,6 +37,7 @@ async def lifespan(_: FastAPI):
     hub.bind_loop(asyncio.get_running_loop())
     vision.preload()
     forecast.preload()
+    embeddings.preload()
     jobs = scheduler.start()
     yield
     if jobs:
