@@ -39,6 +39,21 @@ def test_boundaries_cover_the_official_20_wards():
         assert geo.locate(*shape.center).number == shape.number
 
 
+@pytest.mark.parametrize(
+    ("place", "lat", "lng", "ward"),
+    [
+        # read off the official map (label positions), around the 9 / 19 / 20 boundaries
+        ("Apradh Colony", 16.674768, 74.207886, 20),
+        ("Manohar Kotwal Nagar", 16.677544, 74.208405, 20),
+        ("Salokhe Nagar", 16.670216, 74.21057, 20),
+        ("Shirgaonkar Colony", 16.67854, 74.20314, 9),
+        ("Topovan", 16.675939, 74.219025, 19),
+    ],
+)
+def test_localities_are_in_their_official_ward(place, lat, lng, ward):
+    assert geo.locate(lat, lng).number == ward, place
+
+
 def test_public_boundaries_and_locate(client):
     data = client.get("/api/v1/wards/boundaries").json()
     assert data["type"] == "FeatureCollection"
