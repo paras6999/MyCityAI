@@ -4,7 +4,7 @@ from app.models import Complaint
 from tests.conftest import auth_header
 from tests.test_complaints import citizen_token, staff_token, submit
 
-MAHADWAR = {"lat": "16.6955", "lng": "74.2375"}  # ward 7 centre
+MAHADWAR = {"lat": "16.6979", "lng": "74.2215"}  # ward 7 (Mangalwar Peth)
 
 
 def get(client, token, path, **params):

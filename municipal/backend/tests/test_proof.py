@@ -129,7 +129,7 @@ def test_proof_needs_work_started(client):
 
 
 def test_ward_rep_cannot_upload_proof(client):
-    complaint, _, _ = in_progress_complaint(client, lat="16.6969", lng="74.2531")
+    complaint, _, _ = in_progress_complaint(client, lat="16.6967", lng="74.2275")
     ward12 = staff_token(client, "wardrep.12")
 
     assert upload_proof(client, complaint["id"], ward12).status_code == 403

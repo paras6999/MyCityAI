@@ -118,6 +118,23 @@ class ReviewDecisionIn(BaseModel):
     note: str = Field(min_length=3, max_length=500)
 
 
+class WardCheckOut(BaseModel):
+    """Where the GPS point is relative to the ward lines (API.md §6.14)."""
+
+    border_distance_m: float
+    # Within ~30 m (or the GPS accuracy) of a ward line: the next ward is possible
+    near_border: bool
+    # A ward rep / officer moved the complaint to another ward
+    moved: bool = False
+
+
+class MoveWardIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ward_id: int
+    note: str = Field(min_length=3, max_length=300)
+
+
 class BlockIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -193,6 +210,10 @@ class ComplaintOut(BaseModel):
     review: ReviewOut | None = None
     review_pending: bool = False
     reporter_trust: TrustOut | None = None
+    ward_check: WardCheckOut | None = None
+    # Ward reps share one inbox (API.md §6.14): the last rep who acted on this complaint
+    rep_handled_by: PersonRef | None = None
+    rep_handled_at: AwareDatetime | None = None
     proof: ProofOut | None = None
     feedback: FeedbackOut | None = None
     resolved_at: AwareDatetime | None = None

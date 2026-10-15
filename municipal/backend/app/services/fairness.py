@@ -17,9 +17,9 @@ from app.agents.duplicates import distance_m
 from app.core.config import get_settings
 from app.core.constants import limit
 from app.core.errors import APIError
-from app.models import Complaint, User
+from app.models import Complaint, TimelineEvent, User
 from app.services import notifications
-from app.services.complaints import _aware, _transition, add_event
+from app.services.complaints import _aware, _transition, add_event, mark_rep_handled
 
 TRUST_WINDOW_DAYS = 90
 TRUST_START = 70  # a new citizen
@@ -140,6 +140,7 @@ def decide(db: Session, complaint: Complaint, actor: User, decision: str, note: 
         "note": note,
     }
     complaint.review_pending = False
+    mark_rep_handled(complaint, actor)
     is_appeal = review["reason"] == "appeal"
     if decision == "overturned":
         _transition(db, complaint, actor, "reopened", f"Reopened after review: {note}")
@@ -289,3 +290,84 @@ def officer_stats(db: Session, viewer: User, ward_id: int | None = None) -> list
     return sorted(
         stats.values(), key=lambda e: (-e["overturned"], -e["rejection_rate"], e["name"] or "")
     )
+
+
+# --- ward rep accountability (shared inbox, API.md §6.14) -----------------------------
+
+REP_ACTIONS = ("comment", "reminder", "escalated", "review_decided", "ward_changed")
+
+
+def rep_stats(db: Session, viewer: User, ward_id: int | None = None) -> list[dict]:
+    """Per ward rep: actions taken, escalations they answered first and how fast.
+
+    An escalation to a ward is "answered" by the first rep of that ward who acts on the
+    complaint after it (comment, reminder, escalation to the mayor, review, ward change)."""
+    if viewer.role == "ward_rep":
+        ward_id = viewer.ward_id
+    rep_query = select(User).where(User.role == "ward_rep", User.is_active.is_(True))
+    if ward_id is not None:
+        rep_query = rep_query.where(User.ward_id == ward_id)
+    reps = {u.id: u for u in db.scalars(rep_query)}
+    if not reps:
+        return []
+    stats = {
+        rep.id: {
+            "user_id": rep.id,
+            "name": rep.name,
+            "ward_id": rep.ward_id,
+            "actions": 0,
+            "reminders": 0,
+            "escalated_to_mayor": 0,
+            "reviews_decided": 0,
+            "escalations_answered": 0,
+            "avg_response_hours": None,
+            "_hours": [],
+        }
+        for rep in reps.values()
+    }
+    complaint_query = select(Complaint.id, Complaint.ward_id)
+    if ward_id is not None:
+        complaint_query = complaint_query.where(Complaint.ward_id == ward_id)
+    ward_of = dict(db.execute(complaint_query).all())
+    events = db.scalars(
+        select(TimelineEvent)
+        .where(TimelineEvent.complaint_id.in_(ward_of.keys()))
+        .where(TimelineEvent.type.in_(REP_ACTIONS))
+        .order_by(TimelineEvent.complaint_id, TimelineEvent.created_at, TimelineEvent.id)
+    ).all()
+    escalated_at: dict[int, datetime] = {}
+    answered: set[int] = set()
+    for event in events:
+        rep = stats.get(event.actor_id)
+        if event.type == "escalated" and (rep is None):
+            # by an officer or the scheduler: the ward reps now have to act
+            escalated_at.setdefault(event.complaint_id, _aware(event.created_at))
+            continue
+        if rep is None:
+            continue
+        rep["actions"] += 1
+        if event.type == "reminder":
+            rep["reminders"] += 1
+        elif event.type == "escalated":
+            rep["escalated_to_mayor"] += 1
+        elif event.type == "review_decided":
+            rep["reviews_decided"] += 1
+        start = escalated_at.get(event.complaint_id)
+        if start and event.complaint_id not in answered:
+            answered.add(event.complaint_id)
+            rep["escalations_answered"] += 1
+            rep["_hours"].append((_aware(event.created_at) - start).total_seconds() / 3600)
+    # Audit / re-report decisions are not on the citizen timeline: count them from the review
+    for complaint in db.scalars(
+        select(Complaint).where(Complaint.id.in_(ward_of.keys()), Complaint.review.is_not(None))
+    ):
+        review = complaint.review or {}
+        decided_by = stats.get(review.get("decided_by_id"))
+        if decided_by and review.get("reason") != "appeal":
+            decided_by["reviews_decided"] += 1
+    out = []
+    for entry in stats.values():
+        hours = entry.pop("_hours")
+        entry["avg_response_hours"] = round(sum(hours) / len(hours), 1) if hours else None
+        out.append(entry)
+    return sorted(out, key=lambda e: (e["ward_id"] or 0, e["name"] or ""))

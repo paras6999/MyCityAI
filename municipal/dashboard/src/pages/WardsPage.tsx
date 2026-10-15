@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 
-import { getWardSummary } from '../api/summary'
+import { getRepStats, getWardSummary } from '../api/summary'
+import { RepTable } from '../components/summary/RepTable'
 import { RateBar, Section } from '../components/summary/Section'
 import { WardHeatmap } from '../components/summary/WardHeatmap'
 import { formatPercent, rateTone, TONE_TEXT } from '../lib/format'
@@ -12,6 +13,7 @@ export function WardsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { data, isError } = useQuery({ queryKey: ['summary', 'wards'], queryFn: getWardSummary })
+  const reps = useQuery({ queryKey: ['summary', 'reps', 'all'], queryFn: () => getRepStats() })
   const sorted = [...(data ?? [])].sort((a, b) => b.pending - a.pending || a.number - b.number)
 
   return (
@@ -75,6 +77,9 @@ export function WardsPage() {
             </tbody>
           </table>
         </div>
+      </Section>
+      <Section title={t('ward.team')} subtitle={t('ward.teamHintCity')}>
+        {reps.data ? <RepTable items={reps.data} showWard /> : <p className="py-6 text-center text-sm text-muted">{t('common.loading')}</p>}
       </Section>
     </div>
   )

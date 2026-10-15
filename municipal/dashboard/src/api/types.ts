@@ -45,11 +45,42 @@ export interface User {
 }
 
 /** API.md §3.2 */
+/** API.md §3.2 — official KMC 2025 prabhag ("Prabhag 12") */
 export interface Ward {
   id: number
   number: number
   name: string
+  /** First ward rep (older clients); see `reps` */
   rep_user_id: number | null
+  /** Corporators: 4, ward 20 has 5 */
+  seats?: number
+  /** Localities in the ward (approximate) */
+  areas?: string[]
+  center?: { lat: number; lng: number } | null
+  reps?: { id: number; name: string | null }[]
+}
+
+/** GET /wards/boundaries (GeoJSON, coordinates are [lng, lat]) */
+export interface WardBoundaries {
+  type: 'FeatureCollection'
+  features: {
+    type: 'Feature'
+    properties: { number: number; name: string; seats: number; areas: string[]; center: [number, number] }
+    geometry: { type: 'Polygon'; coordinates: [number, number][][] }
+  }[]
+}
+
+/** GET /staff/summary/reps (API.md §6.14) */
+export interface RepStats {
+  user_id: number
+  name: string | null
+  ward_id: number | null
+  actions: number
+  reminders: number
+  escalated_to_mayor: number
+  reviews_decided: number
+  escalations_answered: number
+  avg_response_hours: number | null
 }
 
 /** API.md §4.2 */
@@ -216,6 +247,11 @@ export interface Complaint {
   review_pending?: boolean
   /** Only on GET /staff/complaints/{id} */
   reporter_trust?: ReporterTrust | null
+  /** GPS point vs the ward lines (API.md §6.14) */
+  ward_check?: { border_distance_m: number; near_border: boolean; moved: boolean } | null
+  /** Ward reps share one inbox: the last rep who acted */
+  rep_handled_by?: { id: number; name: string | null } | null
+  rep_handled_at?: string | null
   created_at: string
   updated_at: string
 }

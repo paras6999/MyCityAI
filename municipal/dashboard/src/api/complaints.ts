@@ -27,6 +27,8 @@ export interface ComplaintFilters {
   reminded?: boolean
   /** Appeals, random checks and re-reported rejections to decide. */
   review?: 'pending'
+  /** Ward reps' shared inbox: has any rep acted on it yet? */
+  handled?: boolean
   sla?: 'overdue' | 'due_soon'
   q?: string
   sort?: 'priority' | 'created_at' | 'sla_due_at'
@@ -112,6 +114,12 @@ export async function decideReview(
   note: string,
 ): Promise<Complaint> {
   const { data } = await api.post<Complaint>(`/staff/complaints/${id}/review`, { decision, note })
+  return data
+}
+
+/** Put a complaint reported near a ward line into the right ward (API.md §6.14). */
+export async function moveComplaintWard(id: number, wardId: number, note: string): Promise<Complaint> {
+  const { data } = await api.post<Complaint>(`/staff/complaints/${id}/ward`, { ward_id: wardId, note })
   return data
 }
 

@@ -109,7 +109,7 @@ def store_readings(db: Session, readings: list[ReadingIn]) -> list[Sensor]:
 
 def _ward_label(db: Session, ward_id: int | None) -> str:
     ward = db.get(Ward, ward_id) if ward_id else None
-    return f"Ward {ward.number} ({ward.name})" if ward else "the city"
+    return ward.name if ward else "the city"  # "Prabhag 12"
 
 
 def analyse(db: Session, sensor: Sensor) -> AiSuggestion | None:

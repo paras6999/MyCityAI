@@ -58,7 +58,8 @@ class Settings(BaseSettings):
     # false = check and record problems but accept (development / testing with gallery photos)
     require_live_photos: bool = False
     max_photo_age_minutes: int = 15
-    max_gps_accuracy_m: int = 50
+    # 30 m: close to a ward line a vaguer fix could put the complaint in the wrong ward
+    max_gps_accuracy_m: int = 30
     max_photo_distance_m: int = 100
     # Cameras store local time in EXIF; used when the photo has no time-zone offset (IST)
     photo_utc_offset_minutes: int = 330

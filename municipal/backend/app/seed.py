@@ -1,7 +1,7 @@
 """Development seed data.
 
 Run from municipal/backend:
-    python -m app.seed          # wards + one staff account per role
+    python -m app.seed          # official wards + staff accounts (81 ward reps)
     python -m app.seed --demo   # also a demo citizen and sample complaints
     python -m app.seed --history   # ~8 months of closed complaints for the charts / stats
 
@@ -10,6 +10,7 @@ All staff accounts get the password from SEED_STAFF_PASSWORD in .env.
 """
 
 import random
+import re
 import sys
 from datetime import UTC, datetime, timedelta
 
@@ -22,31 +23,23 @@ from app.core.db import SessionLocal
 from app.core.security import hash_secret
 from app.models import Complaint, User, Ward
 from app.schemas.complaint import ComplaintUpdate
+from app.services import geo
 from app.services.complaints import create_complaint, update_complaint
 
-# Sample wards with approximate centre points (not official boundaries).
-WARDS = [
-    (1, "Shivaji Peth", 16.6935, 74.2215),
-    (2, "Kasaba Bawada", 16.7298, 74.2415),
-    (3, "Mangalwar Peth", 16.6970, 74.2260),
-    (4, "Shaniwar Peth", 16.6960, 74.2300),
-    (5, "Ravivar Peth", 16.6990, 74.2330),
-    (6, "Budhwar Peth", 16.7010, 74.2280),
-    (7, "Mahadwar Road", 16.6955, 74.2375),
-    (8, "Laxmipuri", 16.7005, 74.2385),
-    (9, "Sykes Extension", 16.6930, 74.2480),
-    (10, "Nagala Park", 16.7145, 74.2435),
-    (11, "Shahupuri", 16.7060, 74.2445),
-    (12, "Rajarampuri", 16.6968, 74.2530),
-    (13, "Kadamwadi", 16.7230, 74.2520),
-    (14, "Kasba Bavda East", 16.7320, 74.2500),
-    (15, "Jawahar Nagar", 16.6880, 74.2400),
-    (16, "Tarabai Park", 16.7110, 74.2510),
-    (17, "Ruikar Colony", 16.6890, 74.2560),
-    (18, "Rankala", 16.6905, 74.2140),
-    (19, "Shivaji University Area", 16.6770, 74.2560),
-    (20, "Ujalaiwadi", 16.6650, 74.2670),
-]
+# Wards: the 20 official KMC 2025 prabhags (app/data/kolhapur_wards.geojson, services/geo.py).
+# Each has 4 corporators (ward 20: 5) -> ward rep accounts wardrep.<n> (seat 1) and
+# wardrep.<n>.<seat>. Names are placeholders, not the real corporators.
+
+
+def ward_rep_accounts() -> list[tuple[str, str, str, None, int]]:
+    accounts = []
+    for shape in geo.load_shapes():
+        for seat in range(1, shape.seats + 1):
+            username = f"wardrep.{shape.number}" if seat == 1 else f"wardrep.{shape.number}.{seat}"
+            name = f"Prabhag {shape.number} Corporator {seat}"
+            accounts.append((username, name, "ward_rep", None, shape.number))
+    return accounts
+
 
 # (username, display name, role, department, ward number)
 STAFF = [
@@ -58,13 +51,10 @@ STAFF = [
     ("officer.electricity", "A. Shinde", "officer", "electricity", None),
     ("officer.drainage", "M. Pawar", "officer", "drainage", None),
     ("officer.health", "Dr. K. More", "officer", "health", None),
-    ("wardrep.2", "Ward 2 Representative", "ward_rep", None, 2),
-    ("wardrep.7", "Ward 7 Representative", "ward_rep", None, 7),
-    ("wardrep.11", "Ward 11 Representative", "ward_rep", None, 11),
-    ("wardrep.12", "Ward 12 Representative", "ward_rep", None, 12),
-    ("wardrep.14", "Ward 14 Representative", "ward_rep", None, 14),
-    ("wardrep.16", "Ward 16 Representative", "ward_rep", None, 16),
+    *ward_rep_accounts(),
 ]
+
+OLD_REP_NAME = re.compile(r"Ward \d+ Representative")
 
 DEMO_CITIZEN_PHONE = "+919800000001"
 
@@ -76,9 +66,9 @@ DEMO_COMPLAINTS = [
     ("water_leakage", 15, 5, 71, "new", "Leakage near the school gate"),
     ("water_leakage", 9, 20, 58, "new", "Low pressure and a small leak at the valve"),
     ("pothole", 12, 26, 82, "assigned", "Big pothole near bus stop, two-wheelers falling at night"),
-    ("pothole", 16, 60, 64, "new", "Pothole outside Tarabai Park garden"),
+    ("pothole", 4, 60, 64, "new", "Pothole outside Tarabai Park garden"),
     ("road_damage", 11, 10, 45, "new", "Road surface broken after cable work"),
-    ("fallen_tree", 18, 3, 77, "new", "Tree fell across the lake road"),
+    ("fallen_tree", 9, 3, 77, "new", "Tree fell across the Rankala lake road"),
     ("garbage", 12, 30, 74, "new", "Garbage not collected for 5 days"),
     ("illegal_dumping", 7, 12, 52, "assigned", "Construction debris dumped on footpath"),
     ("streetlight", 12, 80, 40, "in_progress", "Street light not working on 3rd lane"),
@@ -92,20 +82,27 @@ DEMO_COMPLAINTS = [
 
 def seed(db: Session) -> tuple[int, int]:
     added_wards = 0
-    for number, name, lat, lng in WARDS:
-        ward = db.scalar(select(Ward).where(Ward.number == number))
+    for shape in geo.load_shapes():
+        ward = db.scalar(select(Ward).where(Ward.number == shape.number))
         if ward is None:
-            db.add(Ward(number=number, name=name, center_lat=lat, center_lng=lng))
+            ward = Ward(number=shape.number)
+            db.add(ward)
             added_wards += 1
-        elif ward.center_lat is None:
-            ward.center_lat, ward.center_lng = lat, lng
+        # always in sync with the official boundaries file
+        ward.name = shape.name
+        ward.seats = shape.seats
+        ward.areas = list(shape.areas)
+        ward.center_lat, ward.center_lng = shape.center
     db.flush()
 
     ward_ids = {w.number: w.id for w in db.scalars(select(Ward))}
     password_hash = hash_secret(get_settings().seed_staff_password)
     added_users = 0
     for username, name, role, department, ward_number in STAFF:
-        if db.scalar(select(User).where(User.username == username)) is None:
+        existing = db.scalar(select(User).where(User.username == username))
+        if existing is not None and OLD_REP_NAME.fullmatch(existing.name or ""):
+            existing.name = name  # "Ward 12 Representative" from the sample wards
+        if existing is None:
             db.add(
                 User(
                     username=username,

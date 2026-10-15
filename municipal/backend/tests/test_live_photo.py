@@ -10,9 +10,9 @@ from tests.conftest import auth_header
 from tests.test_complaints import citizen_token, staff_id, staff_token
 from tests.test_vision import pothole
 
-SPOT = (16.69690, 74.25310)  # where the citizen stands
-NEAR = (16.69700, 74.25320)  # ~15 m away
-FAR = (16.70500, 74.24000)  # ~1.6 km away
+SPOT = (16.69671, 74.22754)  # where the citizen stands
+NEAR = (16.69681, 74.22764)  # ~15 m away
+FAR = (16.71100, 74.22754)  # ~1.6 km away
 IST = 330  # minutes
 
 

@@ -4,6 +4,7 @@ import type {
   DepartmentSummary,
   ListResponse,
   OfficerStats,
+  RepStats,
   PublicStats,
   SummaryKpis,
   WardSummary,
@@ -38,6 +39,14 @@ export async function getCategorySummary(wardId?: number): Promise<CategoryCount
 /** Officer accountability: rejections, appeals and overturned rejections (API.md §6.13). */
 export async function getOfficerStats(wardId?: number): Promise<OfficerStats[]> {
   const { data } = await api.get<ListResponse<OfficerStats>>('/staff/summary/officers', {
+    params: { ward_id: wardId },
+  })
+  return data.items
+}
+
+/** Ward rep accountability (API.md §6.14). Ward reps get their own ward. */
+export async function getRepStats(wardId?: number): Promise<RepStats[]> {
+  const { data } = await api.get<ListResponse<RepStats>>('/staff/summary/reps', {
     params: { ward_id: wardId },
   })
   return data.items

@@ -11,9 +11,9 @@ from tests.conftest import auth_header
 from tests.test_complaints import PNG, citizen_token, staff_id, staff_token, submit
 from tests.test_realtime import EXPO_TOKEN, register_device, sent  # noqa: F401 (fixture)
 
-NEAR_A = {"lat": "16.69690", "lng": "74.25310"}
-NEAR_B = {"lat": "16.69700", "lng": "74.25320"}  # ~15 m from A
-FAR = {"lat": "16.70500", "lng": "74.24000"}  # ~1.6 km from A
+NEAR_A = {"lat": "16.69671", "lng": "74.22754"}
+NEAR_B = {"lat": "16.69681", "lng": "74.22764"}  # ~15 m from A
+FAR = {"lat": "16.71100", "lng": "74.22754"}  # ~1.6 km from A
 
 
 @pytest.fixture(autouse=True)

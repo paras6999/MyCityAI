@@ -21,8 +21,9 @@ import { PriorityBadge } from '../components/PriorityBadge'
 import { SlaLabel } from '../components/SlaLabel'
 import { StatusChip } from '../components/StatusChip'
 import { Timeline } from '../components/Timeline'
+import { WardCard } from '../components/WardCard'
 import { useWards } from '../hooks/useWards'
-import { formatDateTime } from '../lib/format'
+import { formatDateTime, wardLabel } from '../lib/format'
 
 function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
@@ -142,7 +143,7 @@ export function ComplaintDetailPage({ backTo }: { backTo: string }) {
           <Card title={t('detail.details')}>
             <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               <Field label={t('detail.department')}>{t(`departments.${c.department}`)}</Field>
-              <Field label={t('detail.ward')}>{ward ? `${ward.number} · ${ward.name}` : '—'}</Field>
+              <Field label={t('detail.ward')}>{ward ? wardLabel(ward) : '—'}</Field>
               <Field label={t('detail.reports')}>{c.duplicate_count + 1}</Field>
               <Field label={t('detail.reported')}>{formatDateTime(c.created_at)}</Field>
               <Field label={t('detail.sla')}>
@@ -174,7 +175,7 @@ export function ComplaintDetailPage({ backTo }: { backTo: string }) {
           )}
 
           <Card title={t('detail.location')}>
-            <ComplaintMap lat={c.location.lat} lng={c.location.lng} />
+            <ComplaintMap lat={c.location.lat} lng={c.location.lng} wardNumber={ward?.number} />
             <p className="mt-2 text-xs text-muted">
               {c.location.address ? `${c.location.address} · ` : ''}
               {c.location.lat.toFixed(5)}, {c.location.lng.toFixed(5)}
@@ -183,6 +184,9 @@ export function ComplaintDetailPage({ backTo }: { backTo: string }) {
         </div>
 
         <div className="space-y-4">
+          <Card title={ward ? wardLabel(ward) : t('ward.title')}>
+            <WardCard key={c.updated_at} complaint={c} role={user?.role} />
+          </Card>
           {(c.review || c.rejected_by) && (
             <Card title={t('review.title')}>
               <ReviewCard key={c.updated_at} complaint={c} role={user?.role} />

@@ -1,6 +1,5 @@
 """Complaint business rules: creation, visibility, status transitions, timeline."""
 
-import math
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
@@ -27,7 +26,9 @@ from app.schemas.complaint import (
     ProofOut,
     ReporterRef,
     ReviewOut,
+    WardCheckOut,
 )
+from app.services import geo
 from app.services.media import media_url
 
 # Used only when a complaint is created without AI triage (e.g. demo seed data).
@@ -54,17 +55,48 @@ def _aware(value: datetime) -> datetime:
 # --- creation ----------------------------------------------------------------
 
 
+NEAR_BORDER_M = 30  # closer than this (or the GPS accuracy) to a ward line: flag it
+
+
+def ward_at(
+    db: Session, lat: float, lng: float, accuracy_m: float | None = None
+) -> tuple[int | None, dict | None]:
+    """Ward id from the official boundaries (services/geo.py) + the `ward_check` record.
+    (None, None) outside KMC limits."""
+    hit = geo.locate(lat, lng)
+    if hit is None:
+        return None, None
+    ward_id = db.scalar(select(Ward.id).where(Ward.number == hit.number))
+    margin = max(NEAR_BORDER_M, accuracy_m or 0)
+    check = {
+        "border_distance_m": round(hit.border_distance_m, 1),
+        "near_border": (not hit.inside) or hit.border_distance_m < margin,
+        "moved": False,
+    }
+    return ward_id, check
+
+
 def nearest_ward_id(db: Session, lat: float, lng: float) -> int | None:
-    """Ward whose centre point is closest (prototype stand-in for real ward boundaries)."""
-    wards = db.execute(
-        select(Ward.id, Ward.center_lat, Ward.center_lng).where(Ward.center_lat.is_not(None))
-    ).all()
-    if not wards:
-        return None
-    scale = math.cos(math.radians(lat))  # longitude degrees shrink away from the equator
-    return min(
-        wards, key=lambda w: (w.center_lat - lat) ** 2 + ((w.center_lng - lng) * scale) ** 2
-    ).id
+    """Ward containing the point (official boundaries); None outside KMC limits."""
+    return ward_at(db, lat, lng)[0]
+
+
+def require_in_city(lat: float, lng: float) -> None:
+    """Citizens can only report inside Kolhapur Municipal Corporation limits."""
+    if geo.locate(lat, lng) is None:
+        raise APIError(
+            400,
+            "OUTSIDE_CITY_LIMITS",
+            "This location is outside Kolhapur Municipal Corporation limits. "
+            "Please contact the local gram panchayat or council.",
+        )
+
+
+def mark_rep_handled(complaint: Complaint, actor: User | None) -> None:
+    """A ward rep acted (comment, reminder, escalation, review, ward change): show who."""
+    if actor is not None and actor.role == "ward_rep":
+        complaint.rep_handled_by_id = actor.id
+        complaint.rep_handled_at = _now()
 
 
 def add_event(
@@ -105,10 +137,12 @@ def create_complaint(
     priority: int = DEFAULT_PRIORITY,
     ai: dict | None = None,
     embedding: list[float] | None = None,
+    accuracy_m: float | None = None,
 ) -> Complaint:
     """Create a complaint with its code, SLA, ward and first timeline event. Caller commits."""
     info = category_info(category)
     created = created_at or _now()
+    ward_id, ward_check = ward_at(db, lat, lng, accuracy_m)
     complaint = Complaint(
         source=source,
         description=description,
@@ -118,7 +152,8 @@ def create_complaint(
         lat=lat,
         lng=lng,
         address=address,
-        ward_id=nearest_ward_id(db, lat, lng) or (reporter.ward_id if reporter else None),
+        ward_id=ward_id or (reporter.ward_id if reporter else None),
+        ward_check=ward_check,
         status="new",
         priority_score=priority,
         ai=ai,
@@ -221,6 +256,7 @@ def apply_staff_filters(
     escalated: bool | None = None,
     reminded: bool | None = None,
     review_pending: bool = False,
+    handled: bool | None = None,
     sla: SlaFilter | None = None,
     q: str | None = None,
 ) -> Select:
@@ -251,6 +287,10 @@ def apply_staff_filters(
         stmt = stmt.where(
             Complaint.last_reminded_at.is_not(None), Complaint.status.not_in(SLA_STOPPED)
         )
+    if handled is not None:
+        # Ward reps' shared inbox: has one of them acted on it yet?
+        column = Complaint.rep_handled_by_id
+        stmt = stmt.where(column.is_not(None) if handled else column.is_(None))
     if sla:
         now = _now()
         stmt = stmt.where(Complaint.status.not_in(SLA_STOPPED))
@@ -583,6 +623,11 @@ def to_staff_out(c: Complaint) -> ComplaintOut:
         else None,
         review=ReviewOut(**c.review) if c.review else None,
         review_pending=c.review_pending,
+        ward_check=WardCheckOut(**c.ward_check) if c.ward_check else None,
+        rep_handled_by=PersonRef(id=c.rep_handled_by.id, name=c.rep_handled_by.name)
+        if c.rep_handled_by
+        else None,
+        rep_handled_at=_aware(c.rep_handled_at) if c.rep_handled_at else None,
         proof=_proof_out(c),
         feedback=_feedback_out(c),
         resolved_at=_aware(c.resolved_at) if c.resolved_at else None,
@@ -650,3 +695,24 @@ def _citizen_appeal(c: Complaint) -> CitizenAppealOut | None:
     decision = review.get("decision") if review.get("reason") == "appeal" else None
     status = {"upheld": "rejected", "overturned": "accepted"}.get(decision, "pending")
     return CitizenAppealOut(reason=review["appeal_reason"], status=status, note=review.get("note"))
+
+
+def move_ward(db: Session, complaint: Complaint, actor: User, ward_id: int, note: str) -> None:
+    """Fix the ward of a complaint reported near a ward line (API.md §6.14). Caller commits."""
+    if actor.role not in ("officer", "ward_rep", "mayor", "admin"):
+        raise APIError(403, "FORBIDDEN", "You cannot change the ward")
+    target = db.get(Ward, ward_id)
+    if target is None:
+        raise APIError(400, "VALIDATION_ERROR", f"Ward {ward_id} does not exist")
+    if target.id == complaint.ward_id:
+        raise APIError(409, "SAME_WARD", "The complaint is already in this ward")
+    previous = db.get(Ward, complaint.ward_id) if complaint.ward_id else None
+    mark_rep_handled(complaint, actor)
+    complaint.ward_id = target.id
+    complaint.ward_check = {**(complaint.ward_check or {}), "moved": True, "near_border": False}
+    # the new ward's reps have not looked at it yet
+    complaint.rep_handled_by_id = None
+    complaint.rep_handled_at = None
+    complaint.updated_at = _now()
+    before = previous.name if previous else "no ward"
+    add_event(db, complaint, "ward_changed", actor, note=f"{before} → {target.name}: {note}")

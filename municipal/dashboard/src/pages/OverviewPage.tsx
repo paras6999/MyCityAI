@@ -3,7 +3,14 @@ import { lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
-import { getCategorySummary, getDepartmentSummary, getKpis, getOfficerStats, getWardSummary } from '../api/summary'
+import {
+  getCategorySummary,
+  getDepartmentSummary,
+  getKpis,
+  getOfficerStats,
+  getRepStats,
+  getWardSummary,
+} from '../api/summary'
 import { useAuth } from '../auth/useAuth'
 import { AiSuggestions } from '../components/AiSuggestions'
 import { CategoryBars } from '../components/summary/CategoryBars'
@@ -11,6 +18,7 @@ import { DepartmentTable } from '../components/summary/DepartmentTable'
 import { EscalationList } from '../components/summary/EscalationList'
 import { KpiCards } from '../components/summary/KpiCards'
 import { OfficerTable } from '../components/summary/OfficerTable'
+import { RepTable } from '../components/summary/RepTable'
 import { Section } from '../components/summary/Section'
 import { useWards } from '../hooks/useWards'
 
@@ -62,6 +70,12 @@ export function OverviewPage({ role }: { role: OverviewRole }) {
     queryKey: ['summary', 'officers'],
     queryFn: () => getOfficerStats(),
     enabled: role !== 'officer',
+  })
+
+  const reps = useQuery({
+    queryKey: ['summary', 'reps'],
+    queryFn: () => getRepStats(),
+    enabled: role === 'ward_rep',
   })
 
   const ward = user?.ward_id ? wardsById.get(user.ward_id) : undefined
@@ -150,6 +164,12 @@ export function OverviewPage({ role }: { role: OverviewRole }) {
             {escalations}
             {categoryChart}
           </div>
+          <Section
+            title={t('ward.team')}
+            subtitle={t('ward.teamHint', { count: ward?.seats ?? 4 })}
+          >
+            {reps.data ? <RepTable items={reps.data} /> : <Placeholder />}
+          </Section>
           {departmentTable}
           {officerTable}
         </>

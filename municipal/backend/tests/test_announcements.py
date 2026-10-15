@@ -7,7 +7,7 @@ from tests.conftest import auth_header
 from tests.test_complaints import citizen_token, staff_token, submit
 from tests.test_realtime import EXPO_TOKEN, register_device, sent  # noqa: F401 (fixture)
 
-RAJARAMPURI = {"lat": "16.6969", "lng": "74.2531"}  # ward 12
+RAJARAMPURI = {"lat": "16.6967", "lng": "74.2275"}  # ward 12
 
 
 @pytest.fixture(autouse=True)

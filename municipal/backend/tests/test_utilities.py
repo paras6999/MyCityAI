@@ -77,7 +77,7 @@ def test_leak_creates_suggestion_for_water_department(client, sensors):
     assert len(result["suggestions"]) == 1
     [item] = suggestions(client, "officer.water")
     assert item["type"] == "anomaly"
-    assert item["title"] == "Possible leak / illegal connection in Ward 12 (Rajarampuri)"
+    assert item["title"] == "Possible leak / illegal connection in Prabhag 12"
     assert "above normal" in item["body"]
     assert item["ref"]["direction"] == "up"
     # same ward rep sees it, other departments / wards do not
@@ -210,7 +210,7 @@ def test_open_anomaly_raises_priority_of_matching_complaints(client, sensors):
         category="no_water_supply",
         description="no water",
         lat="16.6990",  # ~300 m away: same ward, not a duplicate
-        lng="74.2550",
+        lng="74.2295",
     )
     roads = submit(client, citizen, category="pothole", description="pothole")
 

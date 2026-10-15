@@ -11,8 +11,9 @@ import { ReminderBadge } from '../components/ReminderBadge'
 import { PriorityBadge } from '../components/PriorityBadge'
 import { SlaLabel } from '../components/SlaLabel'
 import { StatusChip } from '../components/StatusChip'
+import { useAuth } from '../auth/useAuth'
 import { useWards } from '../hooks/useWards'
-import { formatDateTime } from '../lib/format'
+import { formatDateTime, wardLabel } from '../lib/format'
 
 const PAGE_SIZE = 20
 
@@ -45,6 +46,8 @@ export function ComplaintQueuePage({
   const navigate = useNavigate()
   const location = useLocation()
   const { byId: wards, wards: wardList } = useWards()
+  const { user } = useAuth()
+  const isWardRep = user?.role === 'ward_rep'
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState(params.get('q') ?? '')
 
@@ -54,6 +57,7 @@ export function ComplaintQueuePage({
     sla: (params.get('sla') as ComplaintFilters['sla']) || undefined,
     ward_id: params.get('ward_id') ? Number(params.get('ward_id')) : undefined,
     reminded: params.get('reminded') === '1' || undefined,
+    handled: params.get('handled') === '0' ? false : undefined,
     q: params.get('q') || undefined,
     sort: (params.get('sort') as ComplaintFilters['sort']) || defaultSort,
     page: Number(params.get('page') ?? 1),
@@ -154,7 +158,7 @@ export function ComplaintQueuePage({
             <option value="">{t('queue.allWards')}</option>
             {wardList.map((ward) => (
               <option key={ward.id} value={ward.id}>
-                {ward.number} · {ward.name}
+                {wardLabel(ward)}
               </option>
             ))}
           </select>
@@ -172,6 +176,21 @@ export function ComplaintQueuePage({
           />
           {t('queue.remindedOnly')}
         </label>
+        {isWardRep && (
+          <label
+            className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-2 text-sm ${
+              filters.handled === false ? 'border-primary bg-primary-light text-primary' : 'border-border bg-surface'
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={filters.handled === false}
+              onChange={(event) => setFilter('handled', event.target.checked ? '0' : null)}
+              className="accent-primary"
+            />
+            {t('queue.notHandled')}
+          </label>
+        )}
         <select
           aria-label={t('queue.sla')}
           value={filters.sla ?? ''}
@@ -248,7 +267,7 @@ export function ComplaintQueuePage({
                       </div>
                     </td>
                     <td className="px-4 py-3 text-xs">
-                      {ward ? `${ward.number} · ${ward.name}` : '—'}
+                      {ward ? wardLabel(ward) : '—'}
                     </td>
                     <td className="px-4 py-3">{complaint.duplicate_count + 1}</td>
                     <td className="px-4 py-3">
@@ -266,6 +285,11 @@ export function ComplaintQueuePage({
                         <EscalationBadge level={complaint.escalation_level} />
                         <ReminderBadge at={complaint.last_reminded_at} />
                       </div>
+                      {complaint.rep_handled_by && (
+                        <div className="mt-1 text-[11px] text-muted">
+                          {t('queue.handledBy', { name: complaint.rep_handled_by.name ?? '—' })}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-xs text-muted">
                       {formatDateTime(complaint.created_at)}

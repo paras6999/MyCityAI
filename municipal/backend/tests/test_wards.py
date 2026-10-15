@@ -1,0 +1,154 @@
+"""Official ward boundaries, outside-city rejection, the 4-rep shared inbox (API.md §6.14)."""
+
+import pytest
+
+from app.services import geo
+from tests.conftest import auth_header
+from tests.test_complaints import citizen_token, staff_token, submit
+from tests.test_notifications import bell
+
+GANDHINAGAR = {"lat": "16.6955", "lng": "74.3005"}  # just east of KMC limits
+NEAR_WARD_LINE = {"lat": "16.703668", "lng": "74.225775"}  # ward 12, ~8 m from its edge
+
+
+@pytest.fixture(autouse=True)
+def media_in_tmp(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.services.media.media_root", lambda: tmp_path)
+
+
+def staff(client, username):
+    return auth_header(staff_token(client, username))
+
+
+def queue(client, username, **params):
+    response = client.get(
+        "/api/v1/staff/complaints", params=params, headers=staff(client, username)
+    )
+    return [c["id"] for c in response.json()["items"]]
+
+
+# --- boundaries -------------------------------------------------------------------
+
+
+def test_boundaries_cover_the_official_20_wards():
+    numbers = [s.number for s in geo.load_shapes()]
+    assert numbers == list(range(1, 21))
+    assert sum(s.seats for s in geo.load_shapes()) == 81
+    # every ward's own label point is inside it
+    for shape in geo.load_shapes():
+        assert geo.locate(*shape.center).number == shape.number
+
+
+def test_public_boundaries_and_locate(client):
+    data = client.get("/api/v1/wards/boundaries").json()
+    assert data["type"] == "FeatureCollection"
+    assert len(data["features"]) == 20
+
+    inside = client.get("/api/v1/wards/locate", params={"lat": 16.6967, "lng": 74.2275}).json()
+    assert inside["ward"] == 12 and inside["inside_city"] is True
+    outside = client.get("/api/v1/wards/locate", params=GANDHINAGAR).json()
+    assert outside == {"ward": None, "inside_city": False}
+
+
+# --- citizens ---------------------------------------------------------------------
+
+
+def test_complaint_outside_city_is_rejected(client):
+    token = citizen_token(client)
+    for path in ("/api/v1/citizen/complaints", "/api/v1/citizen/complaints/analyze"):
+        response = client.post(
+            path,
+            data=GANDHINAGAR,
+            files={"photo": ("p.jpg", b"x", "image/jpeg")},
+            headers=auth_header(token),
+        )
+        assert response.status_code == 400
+        assert response.json()["error"]["code"] == "OUTSIDE_CITY_LIMITS"
+
+
+def test_complaint_gets_ward_from_boundaries_and_border_flag(client):
+    token = citizen_token(client)
+    middle = submit(client, token, category="pothole")
+    edge = submit(
+        client, citizen_token(client, "+919822222222"), category="garbage", **NEAR_WARD_LINE
+    )
+    roads = staff(client, "officer.roads")
+
+    detail = client.get(f"/api/v1/staff/complaints/{middle['id']}", headers=roads).json()
+    assert detail["location"]["ward_id"] == 12
+    assert detail["ward_check"]["near_border"] is False
+
+    detail = client.get(
+        f"/api/v1/staff/complaints/{edge['id']}", headers=staff(client, "officer.waste")
+    ).json()
+    assert detail["location"]["ward_id"] == 12
+    assert detail["ward_check"]["near_border"] is True
+    assert detail["ward_check"]["border_distance_m"] < 30
+
+
+# --- four reps, one inbox -------------------------------------------------------
+
+
+def test_all_reps_of_the_ward_see_and_get_escalations(client):
+    complaint = submit(client, citizen_token(client), category="pothole")
+    client.post(
+        f"/api/v1/staff/complaints/{complaint['id']}/escalate",
+        json={"reason": "Needs budget"},
+        headers=staff(client, "officer.roads"),
+    )
+    for rep in ("wardrep.12", "wardrep.12.2", "wardrep.12.3", "wardrep.12.4"):
+        assert complaint["id"] in queue(client, rep)
+        assert bell(client, rep)["unread"] == 1
+    assert complaint["id"] not in queue(client, "wardrep.13")
+
+
+def test_first_rep_to_act_is_shown_and_counted(client):
+    complaint = submit(client, citizen_token(client), category="pothole")
+    client.post(
+        f"/api/v1/staff/complaints/{complaint['id']}/escalate",
+        json={"reason": "Needs budget"},
+        headers=staff(client, "officer.roads"),
+    )
+    assert queue(client, "wardrep.12", handled="false") == [complaint["id"]]
+
+    out = client.post(
+        f"/api/v1/staff/complaints/{complaint['id']}/comments",
+        json={"note": "I will talk to the roads department today"},
+        headers=staff(client, "wardrep.12.3"),
+    ).json()
+    assert out["rep_handled_by"]["name"] == "Prabhag 12 Corporator 3"
+    assert queue(client, "wardrep.12", handled="false") == []
+    assert queue(client, "wardrep.12", handled="true") == [complaint["id"]]
+
+    items = client.get("/api/v1/staff/summary/reps", headers=staff(client, "wardrep.12")).json()[
+        "items"
+    ]
+    assert len(items) == 4  # only their own ward
+    third = next(i for i in items if i["name"] == "Prabhag 12 Corporator 3")
+    assert third["actions"] == 1
+    assert third["escalations_answered"] == 1
+    assert third["avg_response_hours"] is not None
+    city = client.get("/api/v1/staff/summary/reps", headers=staff(client, "mayor")).json()
+    assert len(city["items"]) == 81
+
+
+def test_rep_moves_complaint_to_the_right_ward(client):
+    complaint = submit(client, citizen_token(client), category="garbage", **NEAR_WARD_LINE)
+    rep = staff(client, "wardrep.12")
+    url = f"/api/v1/staff/complaints/{complaint['id']}/ward"
+
+    assert client.post(url, json={"ward_id": 12, "note": "same"}, headers=rep).status_code == 409
+    out = client.post(
+        url, json={"ward_id": 6, "note": "Shop is across the road, in Prabhag 6"}, headers=rep
+    ).json()
+    assert out["location"]["ward_id"] == 6
+    assert out["ward_check"]["moved"] is True
+    assert out["rep_handled_by"] is None  # the new ward has not acted yet
+    assert complaint["id"] in queue(client, "wardrep.6")
+    assert complaint["id"] not in queue(client, "wardrep.12")
+
+    timeline = client.get(
+        f"/api/v1/staff/complaints/{complaint['id']}/timeline", headers=staff(client, "mayor")
+    ).json()["items"]
+    moved = next(e for e in timeline if e["type"] == "ward_changed")
+    assert moved["note"].startswith("Prabhag 12 → Prabhag 6")

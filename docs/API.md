@@ -3,7 +3,7 @@
 > **This file is the agreement between the Citizen App, the Municipal Dashboard and the backends.**
 > If code and this file disagree, this file wins. Change it only through a Pull Request approved by both owners (see [Rules.md](Rules.md#3-api-contract-rules)).
 
-**Version:** 0.1.12 (draft) · **Last updated:** 2026-10-16
+**Version:** 0.1.13 (draft) · **Last updated:** 2026-10-16
 
 ---
 
@@ -165,15 +165,24 @@ Invalid transitions return `409 INVALID_STATUS_TRANSITION`.
 `department` only for `officer`; `ward_id` for `citizen` (home ward) and `ward_rep`.
 
 ### 3.2 `Ward`
+The 20 official KMC 2025 wards (prabhags). Each elects 4 corporators (ward 20: 5) = 81 seats.
 ```json
-{ "id": 12, "number": 12, "name": "Rajarampuri", "rep_user_id": 7 }
+{
+  "id": 12, "number": 12, "name": "Prabhag 12",
+  "rep_user_id": 7,
+  "seats": 4,
+  "areas": ["Rajarampuri", "Laxmipuri"],
+  "center": { "lat": 16.696706, "lng": 74.227543 },
+  "reps": [ { "id": 7, "name": "Prabhag 12 Corporator 1" }, { "id": 31, "name": "Prabhag 12 Corporator 2" } ]
+}
 ```
+`areas`: localities in the ward (approximate, from OpenStreetMap — show them so people recognise their ward). `center`: a point well inside the ward (map label). `rep_user_id` = first of `reps` (kept for older clients).
 
 ### 3.3 `Location`
 ```json
 { "lat": 16.6968, "lng": 74.2433, "address": "Near Rajarampuri bus stop", "ward_id": 12 }
 ```
-`address` may be `null`. `ward_id` is computed by the backend from coordinates (prototype: nearest ward centre point).
+`address` may be `null`. `ward_id` is computed by the backend from the coordinates with the **official ward boundaries** (§4.4, about 20–40 m accurate); staff can correct it (§6.14).
 
 ### 3.4 `Complaint` (full — what the dashboard sees)
 ```json
@@ -350,6 +359,10 @@ JWT payload:
 ```
 Sorted by `number`. `rep_user_id` is `null` when the ward has no representative.
 
+**`GET /wards/boundaries`** — no login. GeoJSON `FeatureCollection`, one `Polygon` per ward (coordinates `[lng, lat]`), `properties: { number, name, seats, areas, center: [lat, lng] }`. Digitised from the State Election Commission's final ward map (2025) and aligned to satellite imagery. For maps in the app / dashboard.
+
+**`GET /wards/locate?lat=16.6967&lng=74.2275`** — no login → `{ "ward": 12, "inside_city": true, "border_distance_m": 379.2 }`, or `{ "ward": null, "inside_city": false }` outside KMC limits. Lets the app show "You are in Prabhag 12" (or "outside KMC limits") before the citizen takes the photo.
+
 ---
 
 ## 5. Citizen endpoints
@@ -393,6 +406,8 @@ If an active announcement explains the issue (e.g. planned water shutdown), `act
 → `201` `CitizenComplaint`. If it duplicates an open complaint (same category, within 50 m, similar text when available): `status = "merged"`, `merged_into_id` set. The citizen can open the original with `GET /citizen/complaints/{merged_into_id}` and receives its push notifications.
 A missing `category` is chosen by the AI (or the keyword fallback); a category the citizen picked is kept. Non-JPG/PNG photo → `400 VALIDATION_ERROR`; over 8 MB → `413 FILE_TOO_LARGE`.
 
+**Outside the city:** a location outside KMC limits (more than 60 m beyond the city line) → `400 OUTSIDE_CITY_LIMITS` (also on `/analyze`). Gandhinagar, Shiroli, Uchgaon etc. belong to their gram panchayat / council.
+
 **Anti-spam** (also on `/analyze`, checked before any AI runs):
 - `429 DAILY_LIMIT_REACHED` — max `DAILY_COMPLAINT_LIMIT` (default **10**) complaints per citizen in 24 h; `details: { "limit": 10, "retry_after_minutes": 312 }`.
 - `403 ACCOUNT_BLOCKED` — a ward rep / mayor blocked this citizen for repeated false complaints (§6.13). They can still log in and see their complaints.
@@ -404,7 +419,7 @@ In production (`REQUIRE_LIVE_PHOTOS=true`) every complaint photo and every repai
 A photo passes when all of these hold:
 1. `capture_source` is not `gallery`.
 2. It was taken in the last **15 min** (EXIF time if the photo has it, else `captured_at`); not in the future (2 min clock tolerance).
-3. It has a location: **EXIF GPS** in the photo, else `lat`/`lng` from the app with `location_accuracy_m` ≤ **50 m**.
+3. It has a location: **EXIF GPS** in the photo, else `lat`/`lng` from the app with `location_accuracy_m` ≤ **30 m** (`MAX_GPS_ACCURACY_M`; near a ward line a vaguer fix can pick the wrong ward).
 4. If the photo has EXIF GPS, it is within **100 m** of the reported `lat`/`lng`.
 5. Repair proof only: the photo is within **100 m of the complaint location**.
 
@@ -655,6 +670,32 @@ New staff `Complaint` fields (§3.4): `rejected_by` `{id, name}` · `review` `{r
 ```
 Sorted by `overturned`, then `rejection_rate`. Bell types (§6.12) add `appeal` and `review`.
 
+### 6.14 Wards: boundaries, shared ward rep inbox
+Complaints get their ward from the official boundaries (§4.4). Every ward has 4 ward reps (ward 20: 5); **all of them see the ward's complaints and get its notifications** (one shared inbox). So nobody assumes "someone else will do it", the last rep who acted is shown and counted.
+
+New staff `Complaint` fields (§3.4):
+```json
+{
+  "ward_check": { "border_distance_m": 8.2, "near_border": true, "moved": false },
+  "rep_handled_by": { "id": 33, "name": "Prabhag 12 Corporator 3" },
+  "rep_handled_at": "2026-10-16T01:41:00+05:30"
+}
+```
+`ward_check.near_border`: the point is closer than 30 m (or the GPS accuracy) to a ward line, or just outside the city line — the dashboard asks staff to check the ward. `rep_handled_by`: set when a ward rep comments, reminds, escalates, decides a review or moves the ward.
+
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| `GET` | `/staff/complaints?handled=false` | staff | Complaints no ward rep has acted on yet (`true` = acted on) |
+| `POST` | `/staff/complaints/{id}/ward` | officer, ward_rep (own ward), mayor, admin | Move to the correct ward: `{ "ward_id": 6, "note": "Shop is across the road" }` → `Complaint`. Timeline event `ward_changed` ("Prabhag 12 → Prabhag 6: …"), `ward_check.moved = true`, `rep_handled_by` cleared for the new ward. `409 SAME_WARD` |
+| `GET` | `/staff/summary/reps?ward_id=` | ward_rep (own ward only), mayor, admin | Ward rep accountability (below) |
+
+```json
+{ "items": [ { "user_id": 33, "name": "Prabhag 12 Corporator 3", "ward_id": 12, "actions": 4, "reminders": 1, "escalated_to_mayor": 0, "reviews_decided": 1, "escalations_answered": 2, "avg_response_hours": 3.5 } ] }
+```
+An escalation to the ward (by an officer or the scheduler) is *answered* by the first rep of that ward who acts on the complaint afterwards; `avg_response_hours` is the average time to that first action.
+
+Accounts (dev seed): `wardrep.<n>` = seat 1, `wardrep.<n>.<seat>` = seats 2–4 (ward 20: up to 5); names are placeholders ("Prabhag 12 Corporator 3"), not the real corporators.
+
 ### 6.11 Sensor readings (machine to machine)
 **`POST /sensors/readings`** — header `X-Sensor-Key: <SENSOR_API_KEY>` (no user login; `401 INVALID_SENSOR_KEY`)
 ```json
@@ -871,6 +912,7 @@ Alert model:
 |---|---|---|---|
 | 0.1.0 | 2026-10-02 | First draft | — |
 | 0.1.1 | 2026-10-02 | Added `GET /wards` (§4.4), OTP/login error codes, `type` in JWT payload | Paras · *Friend: pending* |
+| 0.1.13 | 2026-10-16 | Official KMC 2025 wards: `Ward` adds `seats`, `areas`, `center`, `reps`; `GET /wards/boundaries` (GeoJSON) and `/wards/locate`; complaints outside KMC limits → `400 OUTSIDE_CITY_LIMITS`; GPS accuracy ≤ 30 m; shared ward rep inbox (§6.14: `ward_check`, `rep_handled_by`, `handled` filter, move ward, `/staff/summary/reps`); timeline event `ward_changed` (`shared/constants.json`) | Paras · *Friend: pending (app: outside-city error, better GPS fix, ward names)* |
 | 0.1.12 | 2026-10-16 | Fairness (§6.13): status `appealed` (+ `shared/constants.json` transitions), citizen appeal (§5.7, `appeal_until`, `appeal`), review decisions, random audits, re-report flags, officer accountability, reporter trust, blocking, daily complaint limit (`429 DAILY_LIMIT_REACHED`, `403 ACCOUNT_BLOCKED`) | Paras · *Friend: pending (app needs Appeal button + new errors)* |
 | 0.1.11 | 2026-10-16 | Escalate goes one level above the escalating person; `last_reminded_at` + `reminded` filter; staff notifications (§6.12) | Paras · *Friend: not affected* |
 | 0.1.10 | 2026-10-05 | Utilities agent: `GET /staff/ai-suggestions` real fields (`department`, `ward_id`, `status`, timestamps), `work-order`, `/staff/utilities/sensors*`, `POST /sensors/readings`, `ai.forecast_risk`, WS `suggestion.created` | Paras · *Friend: not affected* |

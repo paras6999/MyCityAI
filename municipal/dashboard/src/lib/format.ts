@@ -65,3 +65,9 @@ export const TONE_HEX: Record<Tone, string> = {
   danger: '#b91c1c',
   neutral: '#94a3b8',
 }
+
+/** "Prabhag 12 · Rajarampuri, Laxmipuri" — ward numbers alone mean little to people. */
+export function wardLabel(ward: { name: string; areas?: string[] | null }): string {
+  const areas = ward.areas?.slice(0, 2).join(', ')
+  return areas ? `${ward.name} · ${areas}` : ward.name
+}

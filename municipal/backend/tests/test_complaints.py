@@ -7,7 +7,7 @@ from app.seed import seed_demo
 from tests.conftest import DEV_OTP, SEED_PASSWORD, auth_header
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
-RAJARAMPURI = {"lat": "16.6969", "lng": "74.2531"}  # next to the ward 12 centre
+RAJARAMPURI = {"lat": "16.6967", "lng": "74.2275"}  # inside ward 12 (official 2025 boundaries)
 
 
 @pytest.fixture(autouse=True)

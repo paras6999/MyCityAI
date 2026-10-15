@@ -59,6 +59,7 @@ def analyze_photo(
     """Preview before submitting: AI category, priority, nearby duplicates and whether the photo
     passes the live-photo rules. Saves nothing."""
     fairness.check_can_submit(db, user)  # blocked / daily limit: no AI spent on spam
+    service.require_in_city(lat, lng)
     data, extension = read_image(photo)
     check = live_photo.check_live_photo(
         data,
@@ -121,6 +122,7 @@ def submit_complaint(
     capture_source: CaptureSource = None,
 ):
     fairness.check_can_submit(db, user)
+    service.require_in_city(lat, lng)
     data, extension = read_image(photo)
     check = live_photo.check_live_photo(
         data,
@@ -160,6 +162,7 @@ def submit_complaint(
         priority=priority,
         ai=ai_info,
         embedding=triage.embedding,
+        accuracy_m=location_accuracy_m,
     )
     complaint.photo_meta = check.to_json()
     # Stored and served without EXIF (exact GPS, phone model): privacy.

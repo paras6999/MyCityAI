@@ -57,7 +57,7 @@
       "admin": "Administration"
     },
     "scopeDepartment": "{{department}} department",
-    "scopeWard": "Ward {{number}} · {{name}}",
+    "scopeWard": "{{name}}",
     "scopeCity": "All wards and departments",
     "comingTitle": "You're signed in",
     "coming": {
@@ -174,7 +174,9 @@
     "escalationsWard": "Complaints escalated to you after the officer missed the deadline — deadline first",
     "escalationsMayor": "Complaints the ward representatives could not get resolved — deadline first",
     "remindedOnly": "Reminded",
-    "reviews": "Rejections to look at again: citizen appeals, random checks and problems reported again after a rejection."
+    "reviews": "Rejections to look at again: citizen appeals, random checks and problems reported again after a rejection.",
+    "notHandled": "Not handled yet",
+    "handledBy": "Handled by {{name}}"
   },
   "detail": {
     "back": "Back to complaints",
@@ -239,7 +241,8 @@
     "reminder": "Reminder sent to the department",
     "appealed": "Citizen appealed the rejection",
     "review_requested": "Rejection sent for review",
-    "review_decided": "Appeal decided"
+    "review_decided": "Appeal decided",
+    "ward_changed": "Moved to another ward"
   },
   "live": {
     "connecting": "Connecting…",
@@ -387,16 +390,16 @@
     "departmentRanking": "Department ranking",
     "rankingHint": "Ranked by resolution rate; fewer SLA breaches breaks ties.",
     "heatmap": "Ward heatmap",
-    "heatmapHint": "Circle size = pending complaints, colour = resolution rate. Click a ward to see its complaints.",
+    "heatmapHint": "Official 2025 ward boundaries. Colour = resolution rate, stronger fill = more pending. Click a ward to see its complaints.",
     "wardTable": "All wards",
-    "wardLabel": "Ward {{number}} · {{name}}",
+    "wardLabel": "{{name}}",
     "tooltip": "{{pending}} pending · {{overdue}} overdue · {{rate}} resolved",
     "legend": {
       "success": "≥ 85% resolved",
       "warning": "70–85%",
       "danger": "< 70%",
       "neutral": "No complaints",
-      "size": "Bigger = more pending"
+      "size": "Stronger fill = more pending · thick outline = overdue"
     },
     "col": {
       "department": "Department",
@@ -522,6 +525,33 @@
       "appealed": "Appealed",
       "overturned": "Overturned",
       "pending": "Pending reviews"
+    }
+  },
+  "ward": {
+    "title": "Ward",
+    "nearBorder": "Reported {{distance}} m from a ward line — check that the ward is right.",
+    "moved": "Ward corrected by staff.",
+    "move": "Move to another ward",
+    "choose": "Choose the correct ward…",
+    "notePlaceholder": "Why? e.g. the shop is across the road, in Prabhag 6",
+    "moveButton": "Move",
+    "moved_toast": "Complaint moved to {{name}}",
+    "handledBy": "Handled by {{name}} · {{time}}",
+    "notHandled": "No ward rep has acted on this yet",
+    "team": "Ward representatives",
+    "teamHint": "All {{count}} corporators share this ward's inbox. Who acted, and how fast they answered escalations.",
+    "teamHintCity": "All 81 corporators. The corporators of a ward share its inbox; who acted, and how fast they answered escalations."
+  },
+  "reps": {
+    "col": {
+      "rep": "Representative",
+      "ward": "Ward",
+      "actions": "Actions",
+      "reminders": "Reminders",
+      "toMayor": "Sent to mayor",
+      "reviews": "Reviews decided",
+      "answered": "Escalations answered",
+      "response": "Avg. response"
     }
   }
 }

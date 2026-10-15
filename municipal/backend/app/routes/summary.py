@@ -53,3 +53,13 @@ def categories(db: DB, user: Staff, ward_id: int | None = None) -> dict:
 def officers(db: DB, user: Staff, ward_id: int | None = None) -> dict:
     """Officer accountability: rejections, appeals and overturned rejections per officer."""
     return {"items": fairness.officer_stats(db, user, ward_id)}
+
+
+@router.get("/reps")
+def reps(
+    db: DB,
+    user: Annotated[User, Depends(require_role("ward_rep", "mayor", "admin"))],
+    ward_id: int | None = None,
+) -> dict:
+    """Ward rep accountability: actions and how fast escalations were answered (§6.14)."""
+    return {"items": fairness.rep_stats(db, user, ward_id)}

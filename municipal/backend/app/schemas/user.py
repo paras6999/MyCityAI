@@ -30,10 +30,20 @@ class UserUpdate(BaseModel):
     ward_id: int | None = None
 
 
+class WardRepOut(BaseModel):
+    id: int
+    name: str | None
+
+
 class WardOut(BaseModel):
-    """API.md §3.2 Ward"""
+    """API.md §3.2 Ward (KMC 2025 prabhag)"""
 
     id: int
     number: int
     name: str
+    # First ward rep; kept for older clients. Use `reps` (4 per ward, 5 in ward 20).
     rep_user_id: int | None
+    seats: int = 4
+    areas: list[str] = []
+    center: dict[str, float] | None = None
+    reps: list[WardRepOut] = []

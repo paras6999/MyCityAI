@@ -49,7 +49,7 @@ def test_reminder_reaches_the_department_bell(client):
     assert roads["unread"] == 1
     assert roads["items"][0]["type"] == "reminder"
     assert roads["items"][0]["title"] == f"Reminder: Pothole {complaint['code']}"
-    assert roads["items"][0]["body"] == "Ward 12 Representative: Please fix before Friday"
+    assert roads["items"][0]["body"] == "Prabhag 12 Corporator 1: Please fix before Friday"
     assert bell(client, "officer.water")["unread"] == 0  # other department
     assert bell(client, "wardrep.12")["unread"] == 0  # the sender
 

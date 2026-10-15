@@ -218,10 +218,16 @@ def test_require_role_blocks_other_roles(client):
     assert guarded_client.get("/mayor-only", headers=auth_header(mayor)).status_code == 200
 
 
-def test_wards_list_includes_rep(client):
+def test_wards_list_includes_reps(client):
     items = client.get("/api/v1/wards").json()["items"]
 
     assert len(items) == 20
     ward_12 = next(w for w in items if w["number"] == 12)
-    assert ward_12["name"] == "Rajarampuri"
-    assert ward_12["rep_user_id"] is not None
+    assert ward_12["name"] == "Prabhag 12"
+    assert ward_12["seats"] == 4
+    assert len(ward_12["reps"]) == 4
+    assert ward_12["rep_user_id"] == ward_12["reps"][0]["id"]
+    assert ward_12["center"]["lat"] > 16
+    ward_20 = next(w for w in items if w["number"] == 20)
+    assert ward_20["seats"] == 5 and len(ward_20["reps"]) == 5
+    assert sum(w["seats"] for w in items) == 81

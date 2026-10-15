@@ -77,6 +77,11 @@ class Complaint(Base):
     review: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     # True while the review above waits for a ward rep / mayor decision (list filter)
     review_pending: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # GPS vs ward boundary: {"border_distance_m": 12.0, "near_border": true, "moved": false}
+    ward_check: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    # Ward reps share one inbox; the last rep who acted on it is shown so the others know
+    rep_handled_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    rep_handled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(
@@ -85,6 +90,7 @@ class Complaint(Base):
 
     assigned_to: Mapped[User | None] = relationship(foreign_keys=[assigned_to_id])
     rejected_by: Mapped[User | None] = relationship(foreign_keys=[rejected_by_id])
+    rep_handled_by: Mapped[User | None] = relationship(foreign_keys=[rep_handled_by_id])
     reporter: Mapped[User | None] = relationship(foreign_keys=[reporter_id])
 
 

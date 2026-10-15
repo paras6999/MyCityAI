@@ -13,7 +13,7 @@ from app.core.constants import limit
 from app.core.errors import APIError
 from app.models import Complaint, TimelineEvent, User
 from app.services import notifications
-from app.services.complaints import SLA_STOPPED, _aware, _now, add_event
+from app.services.complaints import SLA_STOPPED, _aware, _now, add_event, mark_rep_handled
 
 MAX_LEVEL = 2
 LEVEL_NAMES = {1: "ward representative", 2: "mayor"}
@@ -33,6 +33,7 @@ def _raise_level(
     complaint.sla_due_at = max(_aware(complaint.sla_due_at), extra)
     complaint.updated_at = now
     add_event(db, complaint, "escalated", actor, note=note)
+    mark_rep_handled(complaint, actor)
     notifications.notify_escalation(db, complaint, actor, note)
 
 
@@ -82,5 +83,6 @@ def remind(db: Session, complaint: Complaint, actor: User, note: str | None) -> 
     if last is not None and _now() - _aware(last) < REMINDER_GAP:
         raise APIError(429, "REMINDED_RECENTLY", "A reminder was already sent in the last hour")
     add_event(db, complaint, "reminder", actor, note=note)
+    mark_rep_handled(complaint, actor)
     complaint.last_reminded_at = _now()
     notifications.notify_reminder(db, complaint, actor, note)

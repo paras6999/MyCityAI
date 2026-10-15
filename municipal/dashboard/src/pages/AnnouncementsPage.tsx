@@ -15,7 +15,7 @@ import { CATEGORIES, type Announcement, type AnnouncementPriority, type Announce
 import { useAuth } from '../auth/useAuth'
 import { useToast } from '../components/toast/toastContext'
 import { useWards } from '../hooks/useWards'
-import { formatDateTime } from '../lib/format'
+import { formatDateTime, wardLabel as formatWard } from '../lib/format'
 
 const PRIORITIES: AnnouncementPriority[] = ['emergency', 'important', 'general']
 
@@ -133,7 +133,7 @@ export function AnnouncementsPage() {
 
   function wardLabel(id: number): string {
     const ward = wardById.get(id)
-    return ward ? `${ward.number} · ${ward.name}` : '?'
+    return ward ? formatWard(ward) : '?'
   }
 
   function audience(a: Announcement): string {

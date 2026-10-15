@@ -21,6 +21,7 @@ from app.schemas.complaint import (
     ComplaintOut,
     ComplaintUpdate,
     EscalateIn,
+    MoveWardIn,
     PriorityLevel,
     ProofResponse,
     RemindIn,
@@ -56,6 +57,7 @@ def list_complaints(
     escalated: bool | None = None,
     reminded: bool | None = None,
     review: Literal["pending"] | None = None,
+    handled: bool | None = None,
     sla: service.SlaFilter | None = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
     sort: service.SortOption = "priority",
@@ -74,6 +76,7 @@ def list_complaints(
         escalated=escalated,
         reminded=reminded,
         review_pending=review == "pending",
+        handled=handled,
         sla=sla,
         q=q,
     )
@@ -251,6 +254,7 @@ def add_comment(complaint_id: int, body: CommentCreate, db: DB, user: Staff):
     service.add_event(db, complaint, "comment", user, note=body.note)
     if user.role != "ward_rep":  # the department answered the reminder
         complaint.last_reminded_at = None
+    service.mark_rep_handled(complaint, user)
     db.commit()
     out = service.to_staff_out(complaint)
     publish_update(complaint, out)
@@ -316,6 +320,23 @@ def decide_review(
         notification = push.build_status_push(db, complaint, complaint.status, body.note)
         if notification:
             background.add_task(push.deliver, notification)
+    return out
+
+
+@router.post("/complaints/{complaint_id}/ward", response_model=ComplaintOut)
+def move_complaint_ward(complaint_id: int, body: MoveWardIn, db: DB, user: Staff):
+    """Correct the ward of a complaint reported near a ward line (API.md §6.14)."""
+    complaint = service.get_for_staff(db, complaint_id, user)
+    previous_ward = complaint.ward_id
+    service.move_ward(db, complaint, user, body.ward_id, body.note.strip())
+    db.commit()
+    db.refresh(complaint)
+    out = service.to_staff_out(complaint)
+    data = out.model_dump(mode="json")
+    hub.publish("complaint.updated", data, department=complaint.department, ward_id=previous_ward)
+    hub.publish(
+        "complaint.created", data, department=complaint.department, ward_id=complaint.ward_id
+    )
     return out
 
 
