@@ -128,6 +128,23 @@ def test_officer_escalates_with_reason(client):
     assert to_mayor.json()["escalation_level"] == 2
 
 
+def test_ward_rep_escalates_straight_to_mayor(client):
+    complaint = submit(client, citizen_token(client), category="pothole")  # still at officer level
+    rep = staff_token(client, "wardrep.12")
+
+    response = client.post(
+        f"/api/v1/staff/complaints/{complaint['id']}/escalate",
+        json={"reason": "Officer not responding"},
+        headers=auth_header(rep),
+    )
+    timeline = client.get(
+        f"/api/v1/staff/complaints/{complaint['id']}/timeline", headers=auth_header(rep)
+    ).json()["items"]
+
+    assert response.json()["escalation_level"] == 2  # not 1 = "to the ward rep" themselves
+    assert timeline[-1]["note"] == "Escalated to the mayor: Officer not responding"
+
+
 def test_escalate_needs_reason_and_staff_role(client):
     complaint = submit(client, citizen_token(client), category="pothole")
     url = f"/api/v1/staff/complaints/{complaint['id']}/escalate"

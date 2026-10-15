@@ -21,9 +21,12 @@ ROLE_LEVEL = {"officer": 0, "ward_rep": 1}
 REMINDER_GAP = timedelta(hours=1)
 
 
-def _raise_level(db: Session, complaint: Complaint, actor: User | None, note: str) -> None:
+def _raise_level(
+    db: Session, complaint: Complaint, actor: User | None, note: str, level: int | None = None
+) -> None:
+    """Move the complaint to `level` (default: one step up)."""
     now = _now()
-    complaint.escalation_level += 1
+    complaint.escalation_level = level if level is not None else complaint.escalation_level + 1
     # The new level gets at least `escalation_extra_hours` to act.
     extra = now + timedelta(hours=limit("escalation_extra_hours"))
     complaint.sla_due_at = max(_aware(complaint.sla_due_at), extra)
@@ -52,15 +55,16 @@ def escalate_overdue(db: Session) -> list[Complaint]:
 
 
 def escalate_manually(db: Session, complaint: Complaint, actor: User, reason: str) -> None:
-    """Officer → ward rep, or ward rep → mayor (e.g. needs budget or another department)."""
+    """Send the complaint one level above the person escalating: officer → ward rep,
+    ward rep → mayor (even if the complaint is still at officer level)."""
     if complaint.status in SLA_STOPPED:
         raise APIError(409, "INVALID_STATUS_TRANSITION", "Only open complaints can be escalated")
     if complaint.escalation_level >= MAX_LEVEL:
         raise APIError(409, "ALREADY_AT_MAYOR", "This complaint is already with the mayor")
     if complaint.escalation_level > ROLE_LEVEL.get(actor.role, -1):
         raise APIError(409, "ALREADY_ESCALATED", "This complaint is already above your level")
-    level = LEVEL_NAMES[complaint.escalation_level + 1]
-    _raise_level(db, complaint, actor, f"Escalated to the {level}: {reason}")
+    target = ROLE_LEVEL[actor.role] + 1
+    _raise_level(db, complaint, actor, f"Escalated to the {LEVEL_NAMES[target]}: {reason}", target)
 
 
 def remind(db: Session, complaint: Complaint, actor: User, note: str | None) -> None:

@@ -48,6 +48,9 @@ export function ComplaintActions({
   const myLevel = role ? ROLE_LEVEL[role] : undefined
   const canEscalate =
     isOpen && myLevel !== undefined && complaint.escalation_level <= myLevel && complaint.escalation_level < 2
+  // Escalating always sends the complaint one level above the person doing it (officer → ward rep,
+  // ward rep → mayor), even if it is still at officer level.
+  const escalateTo = myLevel === 0 ? 'escalation.toWardRep' : 'escalation.toMayor'
   const canRemind = isOpen && (role === 'ward_rep' || role === 'mayor' || role === 'admin')
 
   const officers = useQuery({
@@ -327,7 +330,7 @@ export function ComplaintActions({
               className={`${button} border border-accent-border text-accent hover:bg-accent-light`}
             >
               <ArrowUpCircle size={15} aria-hidden />
-              {t(complaint.escalation_level === 0 ? 'escalation.toWardRep' : 'escalation.toMayor')}
+              {t(escalateTo)}
             </button>
           )}
           {canRemind && (
