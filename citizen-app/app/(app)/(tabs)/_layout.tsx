@@ -44,7 +44,7 @@ export default function TabsLayout() {
             title: t(tab.label),
             tabBarLabel: t(tab.label),
             tabBarAccessibilityLabel: t(tab.label),
-            tabBarBadge: tab.name === 'notifications' && unreadCount > 0 ? Math.min(unreadCount, 99) : undefined,
+            tabBarBadge: tab.name === 'announcements' && unreadCount > 0 ? Math.min(unreadCount, 99) : undefined,
             tabBarBadgeStyle: { backgroundColor: colors.danger, fontSize: 10 },
             tabBarIcon: ({ focused, color }) => <Icon name={focused ? tab.active : tab.icon} color={color} size={24} />,
           }}
