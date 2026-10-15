@@ -37,7 +37,8 @@
       "expo-font",
       ["expo-image-picker", { "cameraPermission": "MyCityAI uses the camera to photograph civic issues you report.", "photosPermission": "MyCityAI lets you attach an existing photo to a report." }],
       ["expo-location", { "locationWhenInUsePermission": "MyCityAI uses your location to attach it to the issue you report." }],
-      "expo-notifications"
+      "expo-notifications",
+      ["expo-speech-recognition", { "microphonePermission": "MyCityAI uses the microphone so you can describe a problem by voice.", "speechRecognitionPermission": "MyCityAI uses speech recognition to turn your voice into text.", "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"] }]
     ],
     "experiments": { "typedRoutes": true }
   }
