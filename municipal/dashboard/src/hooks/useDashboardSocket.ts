@@ -68,6 +68,9 @@ export function useDashboardSocket(role: StaffRole): SocketStatus {
       queryClient.invalidateQueries({ queryKey: ['complaint', complaint.id] })
       queryClient.invalidateQueries({ queryKey: ['timeline', complaint.id] })
       queryClient.invalidateQueries({ queryKey: ['summary'] })
+      if (message.event === 'complaint.reminder' || message.event === 'complaint.escalated') {
+        queryClient.invalidateQueries({ queryKey: ['notifications'] })
+      }
 
       const base = DETAIL_BASE[role]
       const href = base ? `${base}/${complaint.id}` : undefined

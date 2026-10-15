@@ -65,6 +65,9 @@ class Complaint(Base):
     escalation_level: Mapped[int] = mapped_column(Integer, default=0)
     # First time the deadline was missed (kept after escalation moves sla_due_at on).
     sla_breached_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set when a ward rep / mayor sends a reminder; cleared when the department acts on it
+    # (dashboard "Reminded" badge and filter).
+    last_reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(

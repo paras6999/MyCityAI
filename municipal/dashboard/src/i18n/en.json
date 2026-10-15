@@ -170,7 +170,8 @@
     "allWards": "All wards",
     "escalationsOfficer": "Your department's complaints that went above you — deadline first",
     "escalationsWard": "Complaints escalated to you after the officer missed the deadline — deadline first",
-    "escalationsMayor": "Complaints the ward representatives could not get resolved — deadline first"
+    "escalationsMayor": "Complaints the ward representatives could not get resolved — deadline first",
+    "remindedOnly": "Reminded"
   },
   "detail": {
     "back": "Back to complaints",
@@ -464,5 +465,16 @@
       "seasonal": "seasonal"
     },
     "hover": "{{time}}: {{value}} {{unit}} (normal {{expected}})"
+  },
+  "reminder": {
+    "badge": "Reminded",
+    "title": "Reminder from the ward / mayor on {{time}} — waiting for the department"
+  },
+  "bell": {
+    "label": "Notifications ({{count}} unread)",
+    "title": "Notifications",
+    "readAll": "Mark all read",
+    "empty": "No reminders or escalations yet.",
+    "unread": "Unread"
   }
 }

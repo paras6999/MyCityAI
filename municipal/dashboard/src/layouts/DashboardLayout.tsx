@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { StaffRole } from '../api/types'
 import { useAuth } from '../auth/useAuth'
+import { NotificationBell } from '../components/NotificationBell'
 import { useDashboardSocket } from '../hooks/useDashboardSocket'
 import { NAVIGATION } from './navigation'
 
@@ -73,6 +74,7 @@ export function DashboardLayout({ role }: { role: StaffRole }) {
             />
             {t(`live.${socketStatus}`)}
           </span>
+          <NotificationBell role={role} />
           <span className="flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-xs shadow-sm">
             <UserCircle size={16} className="text-muted" aria-hidden />
             {user?.name ?? t(`roles.${role}`)}

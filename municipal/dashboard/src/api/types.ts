@@ -197,6 +197,8 @@ export interface Complaint {
   sla_hours: number
   sla_due_at: string
   escalation_level: number
+  /** Set while a ward rep / mayor reminder waits for the department (API.md §6.6) */
+  last_reminded_at?: string | null
   proof: Proof | null
   feedback: Feedback | null
   resolved_at: string | null
@@ -382,4 +384,15 @@ export interface AiSuggestion {
   status: 'open' | 'dismissed' | 'actioned'
   created_at: string
   updated_at: string
+}
+
+/** API.md §6.12 — dashboard bell */
+export interface StaffNotification {
+  id: number
+  type: 'reminder' | 'escalation'
+  complaint_id: number | null
+  title: string
+  body: string | null
+  read_at: string | null
+  created_at: string
 }

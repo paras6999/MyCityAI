@@ -212,6 +212,7 @@ def apply_staff_filters(
     level: str | None = None,
     escalation_level: int | None = None,
     escalated: bool | None = None,
+    reminded: bool | None = None,
     sla: SlaFilter | None = None,
     q: str | None = None,
 ) -> Select:
@@ -234,6 +235,11 @@ def apply_staff_filters(
     if escalated:
         # Escalation inbox: still open and above officer level.
         stmt = stmt.where(Complaint.escalation_level >= 1, Complaint.status.not_in(SLA_STOPPED))
+    if reminded:
+        # Reminded by a ward rep / mayor and not acted on yet
+        stmt = stmt.where(
+            Complaint.last_reminded_at.is_not(None), Complaint.status.not_in(SLA_STOPPED)
+        )
     if sla:
         now = _now()
         stmt = stmt.where(Complaint.status.not_in(SLA_STOPPED))
@@ -307,6 +313,7 @@ def _validate_assignee(db: Session, complaint: Complaint, assignee_id: int) -> U
 
 def update_complaint(db: Session, complaint: Complaint, actor: User, body: ComplaintUpdate) -> None:
     """Apply PATCH /staff/complaints/{id}. Raises APIError on rule violations; caller commits."""
+    complaint.last_reminded_at = None  # the department is acting on it
     changes = body.model_dump(exclude_unset=True)
     note = changes.pop("note", None)
     acted = False
@@ -398,6 +405,7 @@ def record_proof(
 ) -> None:
     """Store the latest proof; resolve unless the AI found the problem still there."""
     now = _now()
+    complaint.last_reminded_at = None
     complaint.proof = {
         "after_photo_path": photo_path,
         "note": note,
@@ -554,6 +562,7 @@ def to_staff_out(c: Complaint) -> ComplaintOut:
         sla_hours=c.sla_hours,
         sla_due_at=_aware(c.sla_due_at),
         escalation_level=c.escalation_level,
+        last_reminded_at=_aware(c.last_reminded_at) if c.last_reminded_at else None,
         proof=_proof_out(c),
         feedback=_feedback_out(c),
         resolved_at=_aware(c.resolved_at) if c.resolved_at else None,

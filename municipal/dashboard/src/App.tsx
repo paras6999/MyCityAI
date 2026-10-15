@@ -24,7 +24,8 @@ const ComplaintDetailPage = lazy(() =>
 const WardsPage = lazy(() => import('./pages/WardsPage').then((m) => ({ default: m.WardsPage })))
 
 // Escalation inbox: open complaints above officer level (the mayor's list: level 2 only).
-const ESCALATED = { escalated: true, sort: 'sla_due_at' } as const
+// Sorted by deadline unless the user picks another order (the sort must not be fixed).
+const ESCALATED = { escalated: true } as const
 
 function HomeRedirect() {
   const { user, loading } = useAuth()
@@ -66,6 +67,7 @@ export default function App() {
               subtitleKey="queue.escalationsOfficer"
               detailBase="/officer/complaints"
               fixed={ESCALATED}
+              defaultSort="sla_due_at"
             />
           }
         />
@@ -84,6 +86,7 @@ export default function App() {
               subtitleKey="queue.escalationsWard"
               detailBase="/ward/complaints"
               fixed={ESCALATED}
+              defaultSort="sla_due_at"
             />
           }
         />
@@ -109,6 +112,7 @@ export default function App() {
               subtitleKey="queue.escalationsMayor"
               detailBase="/mayor/complaints"
               fixed={{ ...ESCALATED, escalation_level: 2 }}
+              defaultSort="sla_due_at"
               wardFilter
             />
           }

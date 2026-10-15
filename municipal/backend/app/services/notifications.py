@@ -1,0 +1,157 @@
+"""Saved notifications for staff (dashboard bell, API.md §6.12).
+
+Live pop-ups only reach people who have the dashboard open at that moment; these rows keep
+reminders and escalations until the person has seen them.
+
+Who is notified:
+- reminder        → active officers of the complaint's department
+- escalation to 1 → ward rep(s) of the complaint's ward, and the department's officers
+- escalation to 2 → mayor and admin, the ward rep(s), and the department's officers
+"""
+
+from datetime import UTC, datetime
+
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
+
+from app.models import Complaint, StaffNotification, User
+
+LIST_LIMIT = 50
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _label(complaint: Complaint) -> str:
+    return f"{complaint.category.replace('_', ' ').capitalize()} {complaint.code}"
+
+
+def _active(db: Session, *conditions) -> list[User]:
+    return list(db.scalars(select(User).where(User.is_active.is_(True), *conditions)))
+
+
+def _officers(db: Session, complaint: Complaint) -> list[User]:
+    return _active(db, User.role == "officer", User.department == complaint.department)
+
+
+def _ward_reps(db: Session, complaint: Complaint) -> list[User]:
+    if complaint.ward_id is None:
+        return []
+    return _active(db, User.role == "ward_rep", User.ward_id == complaint.ward_id)
+
+
+def _add(
+    db: Session,
+    users: list[User],
+    kind: str,
+    complaint: Complaint,
+    title: str,
+    body: str | None,
+    skip: User | None = None,
+) -> int:
+    seen: set[int] = set()
+    for user in users:
+        if user.id in seen or (skip is not None and user.id == skip.id):
+            continue
+        seen.add(user.id)
+        db.add(
+            StaffNotification(
+                user_id=user.id,
+                type=kind,
+                complaint_id=complaint.id,
+                title=title,
+                body=body,
+                created_at=_now(),
+            )
+        )
+    return len(seen)
+
+
+def notify_reminder(db: Session, complaint: Complaint, actor: User, note: str | None) -> int:
+    who = actor.name or actor.role.replace("_", " ")
+    body = f"{who}: {note}" if note else f"{who} asked the department to act on this complaint."
+    return _add(
+        db, _officers(db, complaint), "reminder", complaint, f"Reminder: {_label(complaint)}", body
+    )
+
+
+def notify_escalation(db: Session, complaint: Complaint, actor: User | None, note: str) -> int:
+    """Call after the level was raised. The person who escalated is not notified."""
+    level = complaint.escalation_level
+    if level >= 2:
+        top = _active(db, User.role.in_(("mayor", "admin")))
+        count = _add(
+            db,
+            top,
+            "escalation",
+            complaint,
+            f"Escalated to you: {_label(complaint)}",
+            note,
+            skip=actor,
+        )
+        others = _ward_reps(db, complaint) + _officers(db, complaint)
+        count += _add(
+            db,
+            others,
+            "escalation",
+            complaint,
+            f"Escalated to the mayor: {_label(complaint)}",
+            note,
+            skip=actor,
+        )
+        return count
+    count = _add(
+        db, _ward_reps(db, complaint), "escalation", complaint,
+        f"Escalated to you: {_label(complaint)}", note, skip=actor,
+    )  # fmt: skip
+    count += _add(
+        db, _officers(db, complaint), "escalation", complaint,
+        f"Escalated to the ward rep: {_label(complaint)}", note, skip=actor,
+    )  # fmt: skip
+    return count
+
+
+# --- reading -------------------------------------------------------------------------
+
+
+def for_user(db: Session, user: User, unread_only: bool = False) -> list[StaffNotification]:
+    stmt = select(StaffNotification).where(StaffNotification.user_id == user.id)
+    if unread_only:
+        stmt = stmt.where(StaffNotification.read_at.is_(None))
+    stmt = stmt.order_by(StaffNotification.created_at.desc(), StaffNotification.id.desc())
+    return list(db.scalars(stmt.limit(LIST_LIMIT)))
+
+
+def unread_count(db: Session, user: User) -> int:
+    return (
+        db.scalar(
+            select(func.count(StaffNotification.id)).where(
+                StaffNotification.user_id == user.id, StaffNotification.read_at.is_(None)
+            )
+        )
+        or 0
+    )
+
+
+def mark_read(db: Session, user: User, notification_id: int | None = None) -> int:
+    """Mark one (or, without an id, all) of the user's notifications as read."""
+    stmt = update(StaffNotification).where(
+        StaffNotification.user_id == user.id, StaffNotification.read_at.is_(None)
+    )
+    if notification_id is not None:
+        stmt = stmt.where(StaffNotification.id == notification_id)
+    return db.execute(stmt.values(read_at=_now())).rowcount or 0
+
+
+def mark_read_for_complaint(db: Session, user: User, complaint_id: int) -> None:
+    """Opening a complaint counts as having seen its notifications."""
+    db.execute(
+        update(StaffNotification)
+        .where(
+            StaffNotification.user_id == user.id,
+            StaffNotification.complaint_id == complaint_id,
+            StaffNotification.read_at.is_(None),
+        )
+        .values(read_at=_now())
+    )

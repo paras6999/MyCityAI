@@ -132,6 +132,8 @@ class ComplaintOut(BaseModel):
     sla_hours: int
     sla_due_at: AwareDatetime
     escalation_level: int
+    # Set while a ward rep / mayor reminder is waiting for the department to act
+    last_reminded_at: AwareDatetime | None = None
     proof: ProofOut | None = None
     feedback: FeedbackOut | None = None
     resolved_at: AwareDatetime | None = None

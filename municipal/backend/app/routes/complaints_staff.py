@@ -29,7 +29,7 @@ from app.schemas.complaint import (
 )
 from app.schemas.user import UserOut
 from app.services import complaints as service
-from app.services import escalation, live_photo, push
+from app.services import escalation, live_photo, notifications, push
 from app.services.media import media_root, mime_for, read_image, save_complaint_photo
 from app.services.realtime import hub
 
@@ -51,6 +51,7 @@ def list_complaints(
     priority_level: PriorityLevel | None = None,
     escalation_level: Annotated[int | None, Query(ge=0, le=2)] = None,
     escalated: bool | None = None,
+    reminded: bool | None = None,
     sla: service.SlaFilter | None = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
     sort: service.SortOption = "priority",
@@ -67,6 +68,7 @@ def list_complaints(
         level=priority_level,
         escalation_level=escalation_level,
         escalated=escalated,
+        reminded=reminded,
         sla=sla,
         q=q,
     )
@@ -78,7 +80,11 @@ def list_complaints(
 
 @router.get("/complaints/{complaint_id}", response_model=ComplaintOut)
 def get_complaint(complaint_id: int, db: DB, user: Staff):
-    return service.to_staff_out(service.get_for_staff(db, complaint_id, user))
+    complaint = service.get_for_staff(db, complaint_id, user)
+    # Opening a complaint counts as having seen its reminders / escalation notifications.
+    notifications.mark_read_for_complaint(db, user, complaint.id)
+    db.commit()
+    return service.to_staff_out(complaint)
 
 
 @router.get("/complaints/{complaint_id}/timeline", response_model=ItemList[TimelineEventOut])
@@ -233,6 +239,8 @@ def upload_proof(
 def add_comment(complaint_id: int, body: CommentCreate, db: DB, user: Staff):
     complaint = service.get_for_staff(db, complaint_id, user)
     service.add_event(db, complaint, "comment", user, note=body.note)
+    if user.role != "ward_rep":  # the department answered the reminder
+        complaint.last_reminded_at = None
     db.commit()
     out = service.to_staff_out(complaint)
     publish_update(complaint, out)

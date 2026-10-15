@@ -23,6 +23,8 @@ export interface ComplaintFilters {
   escalation_level?: number
   /** Escalation inbox: open and above officer level. */
   escalated?: boolean
+  /** Reminded by a ward rep / mayor and not acted on yet. */
+  reminded?: boolean
   sla?: 'overdue' | 'due_soon'
   q?: string
   sort?: 'priority' | 'created_at' | 'sla_due_at'

@@ -11,6 +11,7 @@ import { AiAnalysisCard } from '../components/AiAnalysisCard'
 import { BeforeAfterCard } from '../components/BeforeAfterCard'
 import { ComplaintActions } from '../components/ComplaintActions'
 import { EscalationBadge } from '../components/EscalationBadge'
+import { ReminderBadge } from '../components/ReminderBadge'
 import { ComplaintMap } from '../components/ComplaintMap'
 import { DetectionPhoto } from '../components/DetectionPhoto'
 import { PhotoCheckBadge } from '../components/PhotoCheckBadge'
@@ -100,6 +101,7 @@ export function ComplaintDetailPage({ backTo }: { backTo: string }) {
         <StatusChip status={c.status} />
         <PriorityBadge score={c.priority_score} level={c.priority_level} />
         <EscalationBadge level={c.escalation_level} />
+        <ReminderBadge at={c.last_reminded_at} />
         <span className="font-mono text-xs text-muted">{c.code}</span>
       </div>
 

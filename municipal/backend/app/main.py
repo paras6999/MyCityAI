@@ -15,6 +15,7 @@ from app.routes import (
     citizen,
     complaints_staff,
     health,
+    notifications,
     stats,
     summary,
     utilities,
@@ -67,6 +68,7 @@ def create_app() -> FastAPI:
         announcements,
         stats,
         utilities,
+        notifications,
     ):
         app.include_router(module.router, prefix=API_PREFIX)
     app.include_router(ws.router)  # WS /ws/dashboard (no /api/v1 prefix, see API.md §10.1)

@@ -7,6 +7,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { type ComplaintFilters, listComplaints } from '../api/complaints'
 import { CATEGORIES, type Category, STATUSES, type Status } from '../api/types'
 import { EscalationBadge } from '../components/EscalationBadge'
+import { ReminderBadge } from '../components/ReminderBadge'
 import { PriorityBadge } from '../components/PriorityBadge'
 import { SlaLabel } from '../components/SlaLabel'
 import { StatusChip } from '../components/StatusChip'
@@ -27,6 +28,7 @@ export function ComplaintQueuePage({
   fixed,
   wardFilter = false,
   header,
+  defaultSort = 'priority',
 }: {
   titleKey: string
   detailBase: string
@@ -36,6 +38,8 @@ export function ComplaintQueuePage({
   wardFilter?: boolean
   /** Shown between the title and the filters (e.g. the AI suggestions panel). */
   header?: ReactNode
+  /** Sort used until the user picks another one in the Sort dropdown. */
+  defaultSort?: NonNullable<ComplaintFilters['sort']>
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -49,8 +53,9 @@ export function ComplaintQueuePage({
     category: (params.get('category') as Category) || undefined,
     sla: (params.get('sla') as ComplaintFilters['sla']) || undefined,
     ward_id: params.get('ward_id') ? Number(params.get('ward_id')) : undefined,
+    reminded: params.get('reminded') === '1' || undefined,
     q: params.get('q') || undefined,
-    sort: (params.get('sort') as ComplaintFilters['sort']) || 'priority',
+    sort: (params.get('sort') as ComplaintFilters['sort']) || defaultSort,
     page: Number(params.get('page') ?? 1),
     page_size: PAGE_SIZE,
     ...fixed,
@@ -154,6 +159,19 @@ export function ComplaintQueuePage({
             ))}
           </select>
         )}
+        <label
+          className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-2 text-sm ${
+            filters.reminded ? 'border-warning bg-warning-bg text-warning' : 'border-border bg-surface'
+          }`}
+        >
+          <input
+            type="checkbox"
+            checked={Boolean(filters.reminded)}
+            onChange={(event) => setFilter('reminded', event.target.checked ? '1' : null)}
+            className="accent-warning"
+          />
+          {t('queue.remindedOnly')}
+        </label>
         <select
           aria-label={t('queue.sla')}
           value={filters.sla ?? ''}
@@ -246,6 +264,7 @@ export function ComplaintQueuePage({
                       <div className="flex flex-wrap items-center gap-1">
                         <StatusChip status={complaint.status} />
                         <EscalationBadge level={complaint.escalation_level} />
+                        <ReminderBadge at={complaint.last_reminded_at} />
                       </div>
                     </td>
                     <td className="px-4 py-3 text-xs text-muted">

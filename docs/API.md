@@ -3,7 +3,7 @@
 > **This file is the agreement between the Citizen App, the Municipal Dashboard and the backends.**
 > If code and this file disagree, this file wins. Change it only through a Pull Request approved by both owners (see [Rules.md](Rules.md#3-api-contract-rules)).
 
-**Version:** 0.1.10 (draft) · **Last updated:** 2026-10-05
+**Version:** 0.1.11 (draft) · **Last updated:** 2026-10-16
 
 ---
 
@@ -448,7 +448,7 @@ Backend files: `routes/complaints_staff.py`, `routes/ward.py`, `routes/mayor.py`
 ### 6.2 Complaint queue
 **`GET /staff/complaints`**
 
-Query params (all optional): `status`, `category`, `department`, `ward_id`, `priority_level`, `escalation_level`, `escalated` (`true` = escalation inbox: open and level ≥ 1), `sla` (`overdue` \| `due_soon`), `q` (text search), `sort` (`priority` default \| `created_at` \| `sla_due_at`), `page`, `page_size`
+Query params (all optional): `status`, `category`, `department`, `ward_id`, `priority_level`, `escalation_level`, `escalated` (`true` = escalation inbox: open and level ≥ 1), `reminded` (`true` = open and reminded by a ward rep / mayor, not acted on yet), `sla` (`overdue` \| `due_soon`), `q` (text search), `sort` (`priority` default \| `created_at` \| `sla_due_at`), `page`, `page_size`
 
 → paginated `Complaint`. Without a `status` filter, `merged` reports are left out (they are listed under their original via §6.3 duplicates); use `status=merged` to see them.
 
@@ -489,7 +489,7 @@ Only while the complaint is `in_progress` (else `409`). The AI checks the after-
 | Method | Path | Body |
 |---|---|---|
 | `POST` | `/staff/complaints/{id}/comments` | `{ "note": "Material ordered" }` |
-| `POST` | `/staff/complaints/{id}/escalate` | `{ "reason": "Needs extra budget" }` — officer (level 0 → 1) or ward rep (→ 2). → `Complaint` |
+| `POST` | `/staff/complaints/{id}/escalate` | `{ "reason": "Needs extra budget" }` — always one level **above the person escalating**: officer → ward rep (1), ward rep → mayor (2), even if the complaint is still at level 0. → `Complaint` |
 | `POST` | `/staff/complaints/{id}/remind` | `{ "note": "optional" }` — ward rep / mayor / admin nudges the department (live alert on officer dashboards, `reminder` timeline event). Max one per hour → else `429 REMINDED_RECENTLY`. → `Complaint` |
 
 Escalate errors: `409 ALREADY_ESCALATED` (already above your level), `409 ALREADY_AT_MAYOR`, `409 INVALID_STATUS_TRANSITION` (not open), `403` for mayor/admin (they are the top).
@@ -579,6 +579,25 @@ One water flow (`W<ward>-FLOW`, m3/h, department `water`) and one power load (`P
 `expected` = normal value for that hour (average of the same hour in previous weeks). `forecast.method`: `lstm` (trained model, ml/forecasting) or `seasonal` (fallback). 24 hourly points.
 
 **Forecast risk → priority:** for new water / electricity complaints, `ai.forecast_risk` = 1 while an anomaly is open for that ward and department, otherwise the ward sensor's `capacity_risk`. Adds up to +10 to `priority_score` (§3.4).
+
+### 6.12 Staff notifications (dashboard bell)
+Saved per staff member, so reminders and escalations are not lost when the person was offline. Created for:
+- **reminder** → active officers of the complaint's department (the sender is not notified)
+- **escalation to ward rep (1)** → that ward's ward rep(s) + the department's officers
+- **escalation to mayor (2)** → mayor + admin, the ward rep(s) and the department's officers
+
+| Method | Path | Result |
+|---|---|---|
+| `GET` | `/staff/notifications?unread=false` | `{ "items": [StaffNotification], "unread": 3 }` — newest first, max 50 |
+| `POST` | `/staff/notifications/{id}/read` | `204` (only your own) |
+| `POST` | `/staff/notifications/read-all` | `204` |
+
+```json
+{ "id": 12, "type": "reminder", "complaint_id": 871, "title": "Reminder: Streetlight KMC-2026-00871", "body": "Ward 16 Representative: please fix tonight", "read_at": null, "created_at": "2026-10-16T00:31:16+05:30" }
+```
+`type`: `reminder` · `escalation`. Opening a complaint (`GET /staff/complaints/{id}`) marks its notifications read. Dashboards refresh the bell on WS `complaint.reminder` / `complaint.escalated`.
+
+**Complaint field `last_reminded_at`** (staff view, §3.4): set by `/remind`, cleared when the department acts — status or assignment change (`PATCH`), proof upload, or a comment by an officer / mayor / admin (not by a ward rep). Dashboards show a "Reminded" badge while it is set.
 
 ### 6.11 Sensor readings (machine to machine)
 **`POST /sensors/readings`** — header `X-Sensor-Key: <SENSOR_API_KEY>` (no user login; `401 INVALID_SENSOR_KEY`)
@@ -796,6 +815,7 @@ Alert model:
 |---|---|---|---|
 | 0.1.0 | 2026-10-02 | First draft | — |
 | 0.1.1 | 2026-10-02 | Added `GET /wards` (§4.4), OTP/login error codes, `type` in JWT payload | Paras · *Friend: pending* |
+| 0.1.11 | 2026-10-16 | Escalate goes one level above the escalating person; `last_reminded_at` + `reminded` filter; staff notifications (§6.12) | Paras · *Friend: not affected* |
 | 0.1.10 | 2026-10-05 | Utilities agent: `GET /staff/ai-suggestions` real fields (`department`, `ward_id`, `status`, timestamps), `work-order`, `/staff/utilities/sensors*`, `POST /sensors/readings`, `ai.forecast_risk`, WS `suggestion.created` | Paras · *Friend: not affected* |
 | 0.1.9 | 2026-10-05 | Escalation implemented (automatic + manual, errors, `reminder` event, `escalated` filter), summary fields (`resolution_rate`, department `total/overdue`, ward `lat/lng/total/overdue/escalated`), public stats `pending` / `generated_at`, WS `complaint.reminder` | Paras · *Friend: pending* |
 | 0.1.8 | 2026-10-05 | Announcements implemented: feed rules (no `lang` param — all languages returned), drafts + publish, per-language pushes, auto-reply via `linked_categories`, `/citizen/home` announcements | Paras · *Friend: pending* |
