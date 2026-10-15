@@ -68,6 +68,12 @@ class Settings(BaseSettings):
     # LSTM demand forecast (needs PyTorch + model from ml/forecasting); else seasonal forecast
     forecast_lstm_enabled: bool = True
 
+    # Fairness & abuse protection (API.md §6.13)
+    daily_complaint_limit: int = 10  # complaints per citizen per 24 h
+    appeal_days: int = 7  # citizen may appeal a rejection within this many days
+    rejection_audit_rate: float = 0.1  # share of rejections sent to the ward rep for a check
+    rereport_days: int = 30  # a new report near a rejected one within this time flags it
+
     # Background jobs (auto-close resolved complaints, SLA escalation)
     scheduler_enabled: bool = True
     scheduler_interval_seconds: int = 300

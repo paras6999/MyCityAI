@@ -15,6 +15,7 @@ from app.core.security import require_role
 from app.models import Complaint, TimelineEvent, User
 from app.schemas.common import Department, ItemList, Page
 from app.schemas.complaint import (
+    BlockIn,
     Category,
     CommentCreate,
     ComplaintOut,
@@ -23,13 +24,15 @@ from app.schemas.complaint import (
     PriorityLevel,
     ProofResponse,
     RemindIn,
+    ReviewDecisionIn,
     Status,
     TimelineEventOut,
+    TrustOut,
     VerificationOut,
 )
 from app.schemas.user import UserOut
 from app.services import complaints as service
-from app.services import escalation, live_photo, notifications, push
+from app.services import escalation, fairness, live_photo, notifications, push
 from app.services.media import media_root, mime_for, read_image, save_complaint_photo
 from app.services.realtime import hub
 
@@ -52,6 +55,7 @@ def list_complaints(
     escalation_level: Annotated[int | None, Query(ge=0, le=2)] = None,
     escalated: bool | None = None,
     reminded: bool | None = None,
+    review: Literal["pending"] | None = None,
     sla: service.SlaFilter | None = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
     sort: service.SortOption = "priority",
@@ -69,6 +73,7 @@ def list_complaints(
         escalation_level=escalation_level,
         escalated=escalated,
         reminded=reminded,
+        review_pending=review == "pending",
         sla=sla,
         q=q,
     )
@@ -84,7 +89,10 @@ def get_complaint(complaint_id: int, db: DB, user: Staff):
     # Opening a complaint counts as having seen its reminders / escalation notifications.
     notifications.mark_read_for_complaint(db, user, complaint.id)
     db.commit()
-    return service.to_staff_out(complaint)
+    out = service.to_staff_out(complaint)
+    if complaint.reporter_id:
+        out.reporter_trust = TrustOut(**fairness.trust(db, complaint.reporter_id))
+    return out
 
 
 @router.get("/complaints/{complaint_id}/timeline", response_model=ItemList[TimelineEventOut])
@@ -136,6 +144,8 @@ def update_complaint(
     previous_department = complaint.department
     previous_status = complaint.status
     service.update_complaint(db, complaint, user, body)
+    if complaint.status == "rejected" and previous_status != "rejected":
+        fairness.on_rejected(db, complaint, user)  # who rejected + random audit
     db.commit()
     db.refresh(complaint)
     out = service.to_staff_out(complaint)
@@ -284,6 +294,59 @@ def remind_department(
         ward_id=complaint.ward_id,
     )
     return out
+
+
+@router.post("/complaints/{complaint_id}/review", response_model=ComplaintOut)
+def decide_review(
+    complaint_id: int,
+    body: ReviewDecisionIn,
+    db: DB,
+    user: Annotated[User, Depends(require_role("ward_rep", "mayor", "admin"))],
+    background: BackgroundTasks,
+):
+    """Ward rep / mayor: uphold a rejection or overturn it (reopens the complaint)."""
+    complaint = service.get_for_staff(db, complaint_id, user)
+    previous_status = complaint.status
+    fairness.decide(db, complaint, user, body.decision, body.note.strip())
+    db.commit()
+    db.refresh(complaint)
+    out = service.to_staff_out(complaint)
+    publish_update(complaint, out)
+    if complaint.status != previous_status:
+        notification = push.build_status_push(db, complaint, complaint.status, body.note)
+        if notification:
+            background.add_task(push.deliver, notification)
+    return out
+
+
+@router.post("/citizens/{user_id}/block", response_model=UserOut)
+def block_citizen(
+    user_id: int,
+    body: BlockIn,
+    db: DB,
+    user: Annotated[User, Depends(require_role("ward_rep", "mayor", "admin"))],
+):
+    """Stop a citizen filing new complaints (repeated false reports). They can still log in."""
+    citizen = db.get(User, user_id)
+    if citizen is None:
+        raise APIError(404, "USER_NOT_FOUND", f"User {user_id} not found")
+    fairness.set_blocked(db, user, citizen, body.reason.strip())
+    db.commit()
+    return UserOut.model_validate(citizen)
+
+
+@router.post("/citizens/{user_id}/unblock", response_model=UserOut)
+def unblock_citizen(
+    user_id: int,
+    db: DB,
+    user: Annotated[User, Depends(require_role("ward_rep", "mayor", "admin"))],
+):
+    citizen = db.get(User, user_id)
+    if citizen is None:
+        raise APIError(404, "USER_NOT_FOUND", f"User {user_id} not found")
+    fairness.set_blocked(db, user, citizen, None)
+    db.commit()
+    return UserOut.model_validate(citizen)
 
 
 @router.get("/users", response_model=ItemList[UserOut])

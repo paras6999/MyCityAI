@@ -112,6 +112,35 @@ def notify_escalation(db: Session, complaint: Complaint, actor: User | None, not
     return count
 
 
+def notify_review_request(db: Session, complaint: Complaint, reason: str, why: str) -> int:
+    """Ward rep(s) of the ward decide reviews; without a ward rep, the mayor."""
+    deciders = _ward_reps(db, complaint) or _active(db, User.role == "mayor")
+    kind = "appeal" if reason == "appeal" else "review"
+    title = {
+        "appeal": f"Appeal to decide: {_label(complaint)}",
+        "audit": f"Check this rejection: {_label(complaint)}",
+        "re_reported": f"Reported again after rejection: {_label(complaint)}",
+    }[reason]
+    return _add(db, deciders, kind, complaint, title, why)
+
+
+def notify_review_decided(
+    db: Session, complaint: Complaint, actor: User, decision: str, note: str
+) -> int:
+    """Tell the officer who rejected it (and the department) what was decided."""
+    officers = _officers(db, complaint)
+    if complaint.rejected_by_id:
+        rejecter = db.get(User, complaint.rejected_by_id)
+        if rejecter is not None:
+            officers = [rejecter, *officers]
+    title = (
+        f"Rejection overturned, complaint reopened: {_label(complaint)}"
+        if decision == "overturned"
+        else f"Rejection upheld: {_label(complaint)}"
+    )
+    return _add(db, officers, "review", complaint, title, note, skip=actor)
+
+
 # --- reading -------------------------------------------------------------------------
 
 

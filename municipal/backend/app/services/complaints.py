@@ -9,12 +9,14 @@ from sqlalchemy.orm import Session
 
 from app.agents.fallback import DEFAULT_SEVERITY
 from app.agents.priority import compute_priority
+from app.core.config import get_settings
 from app.core.constants import allowed_transitions, category_info, load_constants, priority_level
 from app.core.errors import APIError
 from app.models import Complaint, TimelineEvent, User, Ward
 from app.schemas.complaint import (
     AiInfo,
     CitizenAiInfo,
+    CitizenAppealOut,
     CitizenAssignee,
     CitizenComplaintOut,
     ComplaintOut,
@@ -24,6 +26,7 @@ from app.schemas.complaint import (
     PersonRef,
     ProofOut,
     ReporterRef,
+    ReviewOut,
 )
 from app.services.media import media_url
 
@@ -31,7 +34,7 @@ from app.services.media import media_url
 DEFAULT_PRIORITY = 50
 DUE_SOON_HOURS = 12
 # Statuses where the SLA clock no longer matters.
-SLA_STOPPED = ("resolved", "closed", "rejected", "merged")
+SLA_STOPPED = ("resolved", "closed", "rejected", "merged", "appealed")
 # Re-routing to another department is only allowed before work starts.
 REROUTABLE = ("new", "assigned", "reopened")
 
@@ -213,10 +216,14 @@ def apply_staff_filters(
     escalation_level: int | None = None,
     escalated: bool | None = None,
     reminded: bool | None = None,
+    review_pending: bool = False,
     sla: SlaFilter | None = None,
     q: str | None = None,
 ) -> Select:
-    if status:
+    if review_pending:
+        # Appeals, random checks and re-reported rejections waiting for the ward rep / mayor
+        stmt = stmt.where(Complaint.review_pending.is_(True))
+    elif status:
         stmt = stmt.where(Complaint.status == status)
     else:
         # Merged reports live under their original (GET .../duplicates), not in the queue.
@@ -362,7 +369,11 @@ def update_complaint(db: Session, complaint: Complaint, actor: User, body: Compl
                 "INVALID_STATUS_TRANSITION",
                 "Upload an after-photo to resolve (proof endpoint)",
             )
-        if target in ("closed", "reopened", "merged"):
+        if complaint.status == "appealed":
+            raise APIError(
+                409, "APPEAL_PENDING", "The citizen appealed: the ward rep decides this complaint"
+            )
+        if target in ("closed", "reopened", "merged", "appealed"):
             raise APIError(409, "INVALID_STATUS_TRANSITION", f"Staff cannot set status '{target}'")
         if target not in allowed_transitions(complaint.status):
             raise APIError(
@@ -563,12 +574,20 @@ def to_staff_out(c: Complaint) -> ComplaintOut:
         sla_due_at=_aware(c.sla_due_at),
         escalation_level=c.escalation_level,
         last_reminded_at=_aware(c.last_reminded_at) if c.last_reminded_at else None,
+        rejected_by=PersonRef(id=c.rejected_by.id, name=c.rejected_by.name)
+        if c.rejected_by
+        else None,
+        review=ReviewOut(**c.review) if c.review else None,
+        review_pending=c.review_pending,
         proof=_proof_out(c),
         feedback=_feedback_out(c),
         resolved_at=_aware(c.resolved_at) if c.resolved_at else None,
         reporter=(
             ReporterRef(
-                id=c.reporter.id, name=c.reporter.name, phone_masked=mask_phone(c.reporter.phone)
+                id=c.reporter.id,
+                name=c.reporter.name,
+                phone_masked=mask_phone(c.reporter.phone),
+                blocked=c.reporter.blocked_at is not None,
             )
             if c.reporter
             else None
@@ -606,6 +625,24 @@ def to_citizen_out(c: Complaint) -> CitizenComplaintOut:
         proof=_proof_out(c),
         feedback=_feedback_out(c),
         resolved_at=_aware(c.resolved_at) if c.resolved_at else None,
+        appeal_until=_appeal_until(c),
+        appeal=_citizen_appeal(c),
         created_at=c.created_at,
         updated_at=c.updated_at,
     )
+
+
+def _appeal_until(c: Complaint) -> datetime | None:
+    if c.status != "rejected" or c.rejected_at is None or (c.review or {}).get("appealed"):
+        return None
+    until = _aware(c.rejected_at) + timedelta(days=get_settings().appeal_days)
+    return until if until > _now() else None
+
+
+def _citizen_appeal(c: Complaint) -> CitizenAppealOut | None:
+    review = c.review or {}
+    if not review.get("appealed") or not review.get("appeal_reason"):
+        return None
+    decision = review.get("decision") if review.get("reason") == "appeal" else None
+    status = {"upheld": "rejected", "overturned": "accepted"}.get(decision, "pending")
+    return CitizenAppealOut(reason=review["appeal_reason"], status=status, note=review.get("note"))

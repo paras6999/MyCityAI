@@ -12,6 +12,7 @@ const TONE: Record<Status, string> = {
   closed: 'bg-success-bg text-success',
   reopened: 'bg-danger-bg text-danger',
   rejected: 'bg-neutral-bg text-neutral',
+  appealed: 'bg-warning-bg text-warning',
 }
 
 export function StatusChip({ status }: { status: Status }) {

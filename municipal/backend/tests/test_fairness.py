@@ -1,0 +1,228 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from app.core.config import get_settings
+from app.models import Complaint
+from tests.conftest import auth_header
+from tests.test_complaints import citizen_token, staff_token, submit
+from tests.test_notifications import bell
+
+
+@pytest.fixture(autouse=True)
+def media_in_tmp(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.services.media.media_root", lambda: tmp_path)
+    monkeypatch.setattr("app.services.fairness.random.random", lambda: 0.99)  # no random audit
+
+
+def staff(client, username):
+    return auth_header(staff_token(client, username))
+
+
+def reject(client, complaint_id, username="officer.roads", note="Private road, not ours"):
+    return client.patch(
+        f"/api/v1/staff/complaints/{complaint_id}",
+        json={"status": "rejected", "note": note},
+        headers=staff(client, username),
+    )
+
+
+def appeal(client, token, complaint_id, reason="It is a public road, see the bus stop"):
+    return client.post(
+        f"/api/v1/citizen/complaints/{complaint_id}/appeal",
+        json={"reason": reason},
+        headers=auth_header(token),
+    )
+
+
+def decide(client, complaint_id, decision, username="wardrep.12", note="Checked the site"):
+    return client.post(
+        f"/api/v1/staff/complaints/{complaint_id}/review",
+        json={"decision": decision, "note": note},
+        headers=staff(client, username),
+    )
+
+
+def review_queue(client, username="wardrep.12"):
+    response = client.get(
+        "/api/v1/staff/complaints", params={"review": "pending"}, headers=staff(client, username)
+    )
+    return [c["id"] for c in response.json()["items"]]
+
+
+def citizen_view(client, token, complaint_id):
+    return client.get(
+        f"/api/v1/citizen/complaints/{complaint_id}", headers=auth_header(token)
+    ).json()
+
+
+def bare_submit(client, token):
+    return client.post(
+        "/api/v1/citizen/complaints",
+        data={"lat": "16.69", "lng": "74.24"},
+        files={"photo": ("p.jpg", b"x", "image/jpeg")},
+        headers=auth_header(token),
+    )
+
+
+# --- appeal ----------------------------------------------------------------------
+
+
+def test_citizen_appeal_goes_to_ward_rep_and_overturn_reopens(client):
+    token = citizen_token(client)
+    complaint = submit(client, token, category="pothole")
+    reject(client, complaint["id"])
+
+    mine = citizen_view(client, token, complaint["id"])
+    assert mine["appeal_until"] is not None
+    assert mine["appeal"] is None
+
+    body = appeal(client, token, complaint["id"]).json()
+    assert body["status"] == "appealed"
+    assert body["appeal"]["status"] == "pending"
+    assert review_queue(client) == [complaint["id"]]
+    assert bell(client, "wardrep.12")["items"][0]["type"] == "appeal"
+
+    # the officer cannot touch it while the ward rep decides
+    again = client.patch(
+        f"/api/v1/staff/complaints/{complaint['id']}",
+        json={"status": "rejected", "note": "Still private"},
+        headers=staff(client, "officer.roads"),
+    )
+    assert again.status_code == 409
+    assert decide(client, complaint["id"], "overturned", "officer.roads").status_code == 403
+
+    out = decide(client, complaint["id"], "overturned").json()
+    assert out["status"] == "reopened"
+    assert out["review"]["decision"] == "overturned"
+    assert out["review_pending"] is False
+    assert review_queue(client) == []
+    assert bell(client, "officer.roads")["unread"] >= 1
+
+    assert citizen_view(client, token, complaint["id"])["appeal"]["status"] == "accepted"
+
+
+def test_upheld_appeal_returns_to_rejected_and_only_once(client):
+    token = citizen_token(client)
+    complaint = submit(client, token, category="pothole")
+    reject(client, complaint["id"])
+    appeal(client, token, complaint["id"])
+
+    assert decide(client, complaint["id"], "upheld").json()["status"] == "rejected"
+    assert appeal(client, token, complaint["id"]).json()["error"]["code"] == "ALREADY_APPEALED"
+    assert citizen_view(client, token, complaint["id"])["appeal"]["status"] == "rejected"
+
+    timeline = client.get(
+        f"/api/v1/citizen/complaints/{complaint['id']}/timeline", headers=auth_header(token)
+    ).json()["items"]
+    types = [e["type"] for e in timeline]
+    assert "appealed" in types and "review_decided" in types
+    assert "review_requested" not in types
+
+
+def test_appeal_rules(client, db):
+    token = citizen_token(client)
+    other = citizen_token(client, "+919822222222")
+    complaint = submit(client, token, category="pothole")
+
+    assert appeal(client, token, complaint["id"]).status_code == 409  # not rejected
+    reject(client, complaint["id"])
+    assert appeal(client, other, complaint["id"]).status_code == 404  # not their complaint
+
+    stored = db.get(Complaint, complaint["id"])
+    stored.rejected_at = datetime.now(UTC) - timedelta(days=get_settings().appeal_days + 1)
+    db.commit()
+    assert appeal(client, token, complaint["id"]).json()["error"]["code"] == "APPEAL_WINDOW_CLOSED"
+
+
+# --- random audit and re-reports ------------------------------------------------
+
+
+def test_random_audit_sends_rejection_to_ward_rep(client, monkeypatch):
+    monkeypatch.setattr("app.services.fairness.random.random", lambda: 0.0)
+    complaint = submit(client, citizen_token(client), category="pothole")
+    reject(client, complaint["id"])
+
+    assert review_queue(client) == [complaint["id"]]
+    assert bell(client, "wardrep.12")["items"][0]["type"] == "review"
+    assert decide(client, complaint["id"], "upheld").json()["status"] == "rejected"
+
+
+def test_reported_again_near_a_rejection_flags_it(client):
+    first = submit(client, citizen_token(client), category="pothole")
+    reject(client, first["id"])
+    submit(client, citizen_token(client, "+919822222222"), category="pothole")
+
+    assert review_queue(client) == [first["id"]]
+    detail = client.get(
+        f"/api/v1/staff/complaints/{first['id']}", headers=staff(client, "wardrep.12")
+    ).json()
+    assert detail["review"]["reason"] == "re_reported"
+    assert detail["rejected_by"]["name"]
+
+
+# --- citizens: limit, trust, block ---------------------------------------------
+
+
+def test_daily_complaint_limit(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "daily_complaint_limit", 2)
+    token = citizen_token(client)
+    submit(client, token, category="pothole")
+    submit(client, token, category="garbage")
+
+    response = bare_submit(client, token)
+    assert response.status_code == 429
+    error = response.json()["error"]
+    assert error["code"] == "DAILY_LIMIT_REACHED"
+    assert error["details"]["limit"] == 2
+
+
+def test_trust_drops_only_for_confirmed_false_reports(client):
+    token = citizen_token(client)
+    complaint = submit(client, token, category="pothole")
+    reject(client, complaint["id"])
+    rep = staff(client, "wardrep.12")
+    url = f"/api/v1/staff/complaints/{complaint['id']}"
+
+    assert client.get(url, headers=rep).json()["reporter_trust"]["score"] == 70  # appealable
+
+    appeal(client, token, complaint["id"])
+    decide(client, complaint["id"], "upheld")
+    trust = client.get(url, headers=rep).json()["reporter_trust"]
+    assert trust["score"] == 50
+    assert trust["confirmed_false"] == 1
+
+
+def test_blocked_citizen_cannot_file(client):
+    token = citizen_token(client)
+    complaint = submit(client, token, category="pothole")
+    rep = staff(client, "wardrep.12")
+    detail = client.get(f"/api/v1/staff/complaints/{complaint['id']}", headers=rep).json()
+    block_url = f"/api/v1/staff/citizens/{detail['reporter']['id']}/block"
+
+    officer = staff(client, "officer.roads")
+    assert client.post(block_url, json={"reason": "Fake"}, headers=officer).status_code == 403
+    blocked = client.post(block_url, json={"reason": "Fake photos"}, headers=rep).json()
+    assert blocked["blocked_reason"] == "Fake photos"
+    assert bare_submit(client, token).json()["error"]["code"] == "ACCOUNT_BLOCKED"
+
+    client.post(block_url.replace("/block", "/unblock"), headers=rep)
+    submit(client, token, category="garbage")  # works again
+
+
+# --- officer accountability ------------------------------------------------------
+
+
+def test_officer_stats_count_overturned_rejections(client):
+    token = citizen_token(client)
+    complaint = submit(client, token, category="pothole")
+    reject(client, complaint["id"])
+    appeal(client, token, complaint["id"])
+    decide(client, complaint["id"], "overturned")
+
+    items = client.get("/api/v1/staff/summary/officers", headers=staff(client, "mayor")).json()
+    roads = next(i for i in items["items"] if i["department"] == "roads")
+    assert roads["rejected"] == 1
+    assert roads["appealed"] == 1
+    assert roads["overturned"] == 1
+    assert roads["overturn_rate"] == 1.0

@@ -10,8 +10,8 @@
 | Item | Value |
 |---|---|
 | Current phase | **Phase 8 — Utilities agent** done on municipal side; next: Phase 9 police system + bridge (see [Phases.md](Phases.md)) |
-| API contract version | 0.1.10 (draft — friend still needs to approve 0.1.0–0.1.9; 0.1.10 is staff/sensor only) |
-| Last updated | 2026-10-05 |
+| API contract version | 0.1.12 (draft — 0.1.12 adds citizen appeal + anti-spam errors; friend to approve) |
+| Last updated | 2026-10-16 |
 
 ### Built so far
 | Part | State |
@@ -66,6 +66,14 @@
 - Who builds the police system in Phase 9?
 
 ## Log
+### 2026-10-16 — Fairness & abuse protection (API 0.1.12)
+- Problem: an officer could reject valid complaints to look good; a citizen could spam. Both now have checks.
+- **Rejection reviews** (`app/services/fairness.py`): citizen appeals within 7 days (new status `appealed`, once), 10 % of rejections audited at random, a new report of the same category within 50 m / 30 days flags the rejected one. The ward rep (else mayor) upholds or overturns (→ `reopened`, full new SLA) — never the rejecting officer. Migration 0011 (`rejected_by_id`, `rejected_at`, `review` JSON, `review_pending`, user `blocked_at/reason`).
+- **Officer accountability:** `GET /staff/summary/officers` — rejected, rejection rate, appealed, overturned. Shown on ward rep + mayor overviews.
+- **Citizen side:** daily limit (10 / 24 h, `429`), trust score (70 start, +3 resolved, −20 only for *confirmed* false complaints, so an unfair officer cannot lower it), low trust (<40) → −10 priority, ward rep / mayor can block (`403 ACCOUNT_BLOCKED`).
+- Dashboard: "Appeals & reviews" page (ward rep, mayor), review card with uphold / overturn on the complaint page, trust chip + block button, officer accountability table, bell icons for appeal / review.
+- `shared/constants.json` changed (status `appealed`, transitions, event types) — **friend must add the Appeal button** (see `citizen-app-fixes.md`). 184 tests.
+
 ### 2026-10-05 — Municipal Phase 8 (Utilities agent)
 - Branches `backend/phase8-utilities` and `dashboard/phase8-utilities`.
 - Simulated meters (`app/services/sensor_sim.py`, deterministic): 1 water-flow + 1 power-load sensor per ward. `python -m app.simulate_sensors setup|send|leak|export`. Capacity = 1.35 × normal daily peak (1.15 made ordinary Sundays look risky).

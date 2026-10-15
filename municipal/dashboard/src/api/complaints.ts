@@ -25,6 +25,8 @@ export interface ComplaintFilters {
   escalated?: boolean
   /** Reminded by a ward rep / mayor and not acted on yet. */
   reminded?: boolean
+  /** Appeals, random checks and re-reported rejections to decide. */
+  review?: 'pending'
   sla?: 'overdue' | 'due_soon'
   q?: string
   sort?: 'priority' | 'created_at' | 'sla_due_at'
@@ -100,6 +102,27 @@ export async function remindDepartment(id: number, note: string): Promise<Compla
   const { data } = await api.post<Complaint>(`/staff/complaints/${id}/remind`, {
     note: note || null,
   })
+  return data
+}
+
+/** Ward rep / mayor: keep the rejection or reopen the complaint (API.md §6.13). */
+export async function decideReview(
+  id: number,
+  decision: 'upheld' | 'overturned',
+  note: string,
+): Promise<Complaint> {
+  const { data } = await api.post<Complaint>(`/staff/complaints/${id}/review`, { decision, note })
+  return data
+}
+
+/** Stop a citizen filing new complaints (repeated false reports). */
+export async function blockCitizen(userId: number, reason: string): Promise<User> {
+  const { data } = await api.post<User>(`/staff/citizens/${userId}/block`, { reason })
+  return data
+}
+
+export async function unblockCitizen(userId: number): Promise<User> {
+  const { data } = await api.post<User>(`/staff/citizens/${userId}/unblock`)
   return data
 }
 

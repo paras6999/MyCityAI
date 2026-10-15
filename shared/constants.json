@@ -19,7 +19,7 @@
     "stray_animals":      { "department": "health",      "sla_hours": 72 },
     "other":              { "department": "other",       "sla_hours": 72 }
   },
-  "statuses": ["new", "merged", "assigned", "in_progress", "resolved", "closed", "reopened", "rejected"],
+  "statuses": ["new", "merged", "assigned", "in_progress", "resolved", "closed", "reopened", "rejected", "appealed"],
   "status_transitions": {
     "new":         ["assigned", "merged", "rejected"],
     "merged":      [],
@@ -28,7 +28,8 @@
     "resolved":    ["closed", "reopened"],
     "closed":      [],
     "reopened":    ["assigned", "in_progress"],
-    "rejected":    []
+    "rejected":    ["appealed", "reopened"],
+    "appealed":    ["rejected", "reopened"]
   },
   "priority_levels": {
     "low":      { "min": 0,  "max": 39 },
@@ -40,7 +41,7 @@
   "announcement_priorities": ["emergency", "important", "general"],
   "languages": ["en", "mr", "hi"],
   "complaint_sources": ["citizen_app", "police_bridge", "sensor", "staff"],
-  "timeline_event_types": ["created", "classified", "merged", "assigned", "status_changed", "escalated", "proof_uploaded", "proof_verified", "feedback", "reopened", "comment", "auto_reply"],
+  "timeline_event_types": ["created", "classified", "merged", "assigned", "status_changed", "escalated", "proof_uploaded", "proof_verified", "feedback", "reopened", "comment", "auto_reply", "reminder", "appealed", "review_requested", "review_decided"],
   "limits": {
     "photo_max_mb": 8,
     "description_max_chars": 1000,

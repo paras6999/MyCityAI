@@ -3,13 +3,14 @@ import { lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
-import { getCategorySummary, getDepartmentSummary, getKpis, getWardSummary } from '../api/summary'
+import { getCategorySummary, getDepartmentSummary, getKpis, getOfficerStats, getWardSummary } from '../api/summary'
 import { useAuth } from '../auth/useAuth'
 import { AiSuggestions } from '../components/AiSuggestions'
 import { CategoryBars } from '../components/summary/CategoryBars'
 import { DepartmentTable } from '../components/summary/DepartmentTable'
 import { EscalationList } from '../components/summary/EscalationList'
 import { KpiCards } from '../components/summary/KpiCards'
+import { OfficerTable } from '../components/summary/OfficerTable'
 import { Section } from '../components/summary/Section'
 import { useWards } from '../hooks/useWards'
 
@@ -57,6 +58,12 @@ export function OverviewPage({ role }: { role: OverviewRole }) {
     enabled: role === 'mayor',
   })
 
+  const officers = useQuery({
+    queryKey: ['summary', 'officers'],
+    queryFn: () => getOfficerStats(),
+    enabled: role !== 'officer',
+  })
+
   const ward = user?.ward_id ? wardsById.get(user.ward_id) : undefined
   let scope = t('home.scopeCity')
   if (role === 'officer' && user?.department) {
@@ -86,6 +93,12 @@ export function OverviewPage({ role }: { role: OverviewRole }) {
       linkLabel={t('overview.viewAll')}
     >
       {departments.data ? <DepartmentTable items={departments.data} ranked={role === 'mayor'} /> : <Placeholder />}
+    </Section>
+  )
+
+  const officerTable = (
+    <Section title={t('officers.title')} subtitle={t('officers.subtitle')}>
+      {officers.data ? <OfficerTable items={officers.data} /> : <Placeholder />}
     </Section>
   )
 
@@ -127,6 +140,7 @@ export function OverviewPage({ role }: { role: OverviewRole }) {
             {departmentTable}
             {categoryChart}
           </div>
+          {officerTable}
         </>
       )}
 
@@ -137,6 +151,7 @@ export function OverviewPage({ role }: { role: OverviewRole }) {
             {categoryChart}
           </div>
           {departmentTable}
+          {officerTable}
         </>
       )}
 

@@ -46,7 +46,8 @@
     "users": "Users",
     "wards": "Wards",
     "slaSettings": "SLA Settings",
-    "utilities": "Utilities"
+    "utilities": "Utilities",
+    "reviews": "Appeals & reviews"
   },
   "home": {
     "title": {
@@ -97,7 +98,8 @@
     "resolved": "Resolved",
     "closed": "Closed",
     "reopened": "Reopened",
-    "rejected": "Rejected"
+    "rejected": "Rejected",
+    "appealed": "Appealed"
   },
   "category": {
     "pothole": "Pothole",
@@ -171,7 +173,8 @@
     "escalationsOfficer": "Your department's complaints that went above you — deadline first",
     "escalationsWard": "Complaints escalated to you after the officer missed the deadline — deadline first",
     "escalationsMayor": "Complaints the ward representatives could not get resolved — deadline first",
-    "remindedOnly": "Reminded"
+    "remindedOnly": "Reminded",
+    "reviews": "Rejections to look at again: citizen appeals, random checks and problems reported again after a rejection."
   },
   "detail": {
     "back": "Back to complaints",
@@ -233,7 +236,10 @@
     "reopened": "Reopened by citizen",
     "comment": "Comment",
     "auto_reply": "Automatic reply sent",
-    "reminder": "Reminder sent to the department"
+    "reminder": "Reminder sent to the department",
+    "appealed": "Citizen appealed the rejection",
+    "review_requested": "Rejection sent for review",
+    "review_decided": "Appeal decided"
   },
   "live": {
     "connecting": "Connecting…",
@@ -476,5 +482,46 @@
     "readAll": "Mark all read",
     "empty": "No reminders or escalations yet.",
     "unread": "Unread"
+  },
+  "review": {
+    "title": "Rejection review",
+    "rejectedBy": "Rejected by {{name}}",
+    "reason": {
+      "appeal": "Citizen appealed the rejection",
+      "audit": "Random check of this rejection",
+      "re_reported": "Reported again after rejection ({{code}})"
+    },
+    "decision": {
+      "upheld": "Rejection upheld",
+      "overturned": "Rejection overturned"
+    },
+    "help": "You decide, not the officer who rejected it. Overturning reopens the complaint with a new deadline.",
+    "notePlaceholder": "What did you find? (shown in the timeline)",
+    "overturn": "Overturn & reopen",
+    "uphold": "Uphold rejection",
+    "done": {
+      "upheld": "Rejection upheld",
+      "overturned": "Complaint reopened"
+    }
+  },
+  "trust": {
+    "badge": "Trust {{score}}",
+    "title": "{{resolved}} resolved, {{falseCount}} confirmed false in the last 90 days",
+    "blocked": "Blocked",
+    "block": "Block citizen",
+    "unblock": "Unblock",
+    "blockPrompt": "Why block this citizen? They will not be able to file new complaints."
+  },
+  "officers": {
+    "title": "Officer accountability",
+    "subtitle": "Rejections overturned on appeal or review come first",
+    "col": {
+      "officer": "Officer",
+      "rejected": "Rejected",
+      "rejectionRate": "Rejection rate",
+      "appealed": "Appealed",
+      "overturned": "Overturned",
+      "pending": "Pending reviews"
+    }
   }
 }

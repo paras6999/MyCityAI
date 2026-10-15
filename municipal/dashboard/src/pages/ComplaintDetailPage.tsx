@@ -12,6 +12,8 @@ import { BeforeAfterCard } from '../components/BeforeAfterCard'
 import { ComplaintActions } from '../components/ComplaintActions'
 import { EscalationBadge } from '../components/EscalationBadge'
 import { ReminderBadge } from '../components/ReminderBadge'
+import { ReporterTrustCard } from '../components/ReporterTrustCard'
+import { ReviewCard } from '../components/ReviewCard'
 import { ComplaintMap } from '../components/ComplaintMap'
 import { DetectionPhoto } from '../components/DetectionPhoto'
 import { PhotoCheckBadge } from '../components/PhotoCheckBadge'
@@ -149,6 +151,7 @@ export function ComplaintDetailPage({ backTo }: { backTo: string }) {
               <Field label={t('detail.assignedTo')}>{c.assigned_to?.name ?? '—'}</Field>
               <Field label={t('detail.reporter')}>
                 {c.reporter ? `${c.reporter.name ?? t('roles.citizen')} · ${c.reporter.phone_masked ?? ''}` : '—'}
+                {c.reporter && <ReporterTrustCard complaint={c} role={user?.role} />}
               </Field>
               <Field label={t('detail.source')}>{t(`source.${c.source}`)}</Field>
             </dl>
@@ -180,6 +183,11 @@ export function ComplaintDetailPage({ backTo }: { backTo: string }) {
         </div>
 
         <div className="space-y-4">
+          {(c.review || c.rejected_by) && (
+            <Card title={t('review.title')}>
+              <ReviewCard key={c.updated_at} complaint={c} role={user?.role} />
+            </Card>
+          )}
           {c.ai && <AiAnalysisCard ai={c.ai} />}
           <Card title={t('detail.actions')}>
             <ComplaintActions key={c.updated_at} complaint={c} canEdit={canEdit} role={user?.role} />

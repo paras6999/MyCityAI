@@ -19,7 +19,7 @@ from app.services.complaints import DUE_SOON_HOURS, SLA_STOPPED, _aware, _now
 
 RESOLVED = ("resolved", "closed")
 # Not counted in totals: merged reports live under their original, rejected ones were invalid.
-NOT_COUNTED = ("merged", "rejected")
+NOT_COUNTED = ("merged", "rejected", "appealed")
 CITY_TZ = timezone(timedelta(hours=5, minutes=30))  # Kolhapur (IST)
 
 

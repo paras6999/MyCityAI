@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.security import require_role
 from app.models import Complaint, User, Ward
-from app.services import summary
+from app.services import fairness, summary
 from app.services.complaints import staff_scope
 
 router = APIRouter(prefix="/staff/summary", tags=["summary"])
@@ -47,3 +47,9 @@ def wards(db: DB, user: CityWide) -> dict:
 @router.get("/categories")
 def categories(db: DB, user: Staff, ward_id: int | None = None) -> dict:
     return {"items": summary.by_category(_rows(db, user, ward_id))}
+
+
+@router.get("/officers")
+def officers(db: DB, user: Staff, ward_id: int | None = None) -> dict:
+    """Officer accountability: rejections, appeals and overturned rejections per officer."""
+    return {"items": fairness.officer_stats(db, user, ward_id)}

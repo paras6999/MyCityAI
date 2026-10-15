@@ -24,7 +24,15 @@ Category = Literal[
     "other",
 ]
 Status = Literal[
-    "new", "merged", "assigned", "in_progress", "resolved", "closed", "reopened", "rejected"
+    "new",
+    "merged",
+    "assigned",
+    "in_progress",
+    "resolved",
+    "closed",
+    "reopened",
+    "rejected",
+    "appealed",
 ]
 PriorityLevel = Literal["low", "medium", "high", "critical"]
 Source = Literal["citizen_app", "police_bridge", "sensor", "staff"]
@@ -67,6 +75,53 @@ class ReporterRef(BaseModel):
     id: int
     name: str | None
     phone_masked: str | None
+    blocked: bool = False
+
+
+class TrustOut(BaseModel):
+    """Reporter trust score (API.md §6.13) — only on GET /staff/complaints/{id}."""
+
+    score: int
+    level: Literal["good", "watch", "low"]
+    confirmed_false: int
+    resolved: int
+
+
+class ReviewOut(BaseModel):
+    """Review of a rejection by the ward rep / mayor (API.md §6.13)."""
+
+    reason: Literal["appeal", "audit", "re_reported"]
+    appeal_reason: str | None = None
+    related_code: str | None = None
+    requested_at: AwareDatetime
+    decision: Literal["upheld", "overturned"] | None = None
+    decided_at: AwareDatetime | None = None
+    note: str | None = None
+
+
+class CitizenAppealOut(BaseModel):
+    reason: str
+    status: Literal["pending", "accepted", "rejected"]
+    note: str | None = None
+
+
+class AppealIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=5, max_length=500)
+
+
+class ReviewDecisionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["upheld", "overturned"]
+    note: str = Field(min_length=3, max_length=500)
+
+
+class BlockIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=3, max_length=300)
 
 
 class PhotoCheckOut(BaseModel):
@@ -134,6 +189,10 @@ class ComplaintOut(BaseModel):
     escalation_level: int
     # Set while a ward rep / mayor reminder is waiting for the department to act
     last_reminded_at: AwareDatetime | None = None
+    rejected_by: PersonRef | None = None
+    review: ReviewOut | None = None
+    review_pending: bool = False
+    reporter_trust: TrustOut | None = None
     proof: ProofOut | None = None
     feedback: FeedbackOut | None = None
     resolved_at: AwareDatetime | None = None
@@ -175,6 +234,9 @@ class CitizenComplaintOut(BaseModel):
     proof: ProofOut | None = None
     feedback: FeedbackOut | None = None
     resolved_at: AwareDatetime | None = None
+    # Rejected and not yet appealed: the citizen may appeal until this time (API.md §5.7)
+    appeal_until: AwareDatetime | None = None
+    appeal: CitizenAppealOut | None = None
     created_at: AwareDatetime
     updated_at: AwareDatetime
 

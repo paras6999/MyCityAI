@@ -16,6 +16,8 @@ class UserOut(BaseModel):
     ward_id: int | None
     language: Language
     created_at: AwareDatetime
+    blocked_at: AwareDatetime | None = None
+    blocked_reason: str | None = None
 
 
 class UserUpdate(BaseModel):

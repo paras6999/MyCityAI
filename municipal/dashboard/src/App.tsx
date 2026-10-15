@@ -26,6 +26,8 @@ const WardsPage = lazy(() => import('./pages/WardsPage').then((m) => ({ default:
 // Escalation inbox: open complaints above officer level (the mayor's list: level 2 only).
 // Sorted by deadline unless the user picks another order (the sort must not be fixed).
 const ESCALATED = { escalated: true } as const
+// Appeals, random checks and re-reported rejections (API.md §6.13), oldest request first.
+const REVIEWS = { review: 'pending' } as const
 
 function HomeRedirect() {
   const { user, loading } = useAuth()
@@ -90,6 +92,18 @@ export default function App() {
             />
           }
         />
+        <Route
+          path="reviews"
+          element={
+            <ComplaintQueuePage
+              titleKey="nav.reviews"
+              subtitleKey="queue.reviews"
+              detailBase="/ward/complaints"
+              fixed={REVIEWS}
+              defaultSort="created_at"
+            />
+          }
+        />
         <Route path="utilities" element={<UtilitiesPage />} />
         <Route
           path="complaints"
@@ -113,6 +127,19 @@ export default function App() {
               detailBase="/mayor/complaints"
               fixed={{ ...ESCALATED, escalation_level: 2 }}
               defaultSort="sla_due_at"
+              wardFilter
+            />
+          }
+        />
+        <Route
+          path="reviews"
+          element={
+            <ComplaintQueuePage
+              titleKey="nav.reviews"
+              subtitleKey="queue.reviews"
+              detailBase="/mayor/complaints"
+              fixed={REVIEWS}
+              defaultSort="created_at"
               wardFilter
             />
           }

@@ -3,7 +3,7 @@
 > **This file is the agreement between the Citizen App, the Municipal Dashboard and the backends.**
 > If code and this file disagree, this file wins. Change it only through a Pull Request approved by both owners (see [Rules.md](Rules.md#3-api-contract-rules)).
 
-**Version:** 0.1.11 (draft) · **Last updated:** 2026-10-16
+**Version:** 0.1.12 (draft) · **Last updated:** 2026-10-16
 
 ---
 
@@ -107,6 +107,9 @@ new ──► assigned ──► in_progress ──► resolved ──► closed
  │          │             │              │
  │          └─────────────┴──► rejected  └──► reopened ──► assigned / in_progress
  └──► merged   (duplicate merged into another complaint)
+
+rejected ──► appealed ──► rejected (appeal upheld) / reopened (appeal accepted)
+rejected ──► reopened (ward rep / mayor overturn after a random check or re-report)
 ```
 | Status | Meaning | Who sets it |
 |---|---|---|
@@ -118,6 +121,7 @@ new ──► assigned ──► in_progress ──► resolved ──► closed
 | `closed` | Citizen confirmed, or no response within 72 h of `resolved` | Citizen / System |
 | `reopened` | Citizen says not fixed | Citizen |
 | `rejected` | Invalid / not municipal responsibility (reason required) | Officer |
+| `appealed` | Citizen challenged the rejection; the ward rep / mayor decides (§5.7, §6.13). SLA clock stopped | Citizen |
 
 Invalid transitions return `409 INVALID_STATUS_TRANSITION`.
 
@@ -389,6 +393,11 @@ If an active announcement explains the issue (e.g. planned water shutdown), `act
 → `201` `CitizenComplaint`. If it duplicates an open complaint (same category, within 50 m, similar text when available): `status = "merged"`, `merged_into_id` set. The citizen can open the original with `GET /citizen/complaints/{merged_into_id}` and receives its push notifications.
 A missing `category` is chosen by the AI (or the keyword fallback); a category the citizen picked is kept. Non-JPG/PNG photo → `400 VALIDATION_ERROR`; over 8 MB → `413 FILE_TOO_LARGE`.
 
+**Anti-spam** (also on `/analyze`, checked before any AI runs):
+- `429 DAILY_LIMIT_REACHED` — max `DAILY_COMPLAINT_LIMIT` (default **10**) complaints per citizen in 24 h; `details: { "limit": 10, "retry_after_minutes": 312 }`.
+- `403 ACCOUNT_BLOCKED` — a ward rep / mayor blocked this citizen for repeated false complaints (§6.13). They can still log in and see their complaints.
+- Citizens whose trust score is below 40 (§6.13) are not refused; their new complaints get −10 priority and `ai.reporter_trust` is set.
+
 ### 5.6 Live photo rules (deployment)
 In production (`REQUIRE_LIVE_PHOTOS=true`) every complaint photo and every repair proof must be **taken with the camera on the spot, just now**. Otherwise → `400 PHOTO_NOT_LIVE` with the reasons in `details`. In development the same checks run and are stored in `photo_check`, but the photo is accepted (so testing with gallery photos works).
 
@@ -421,6 +430,23 @@ Limitation: a modified app could fake these fields; tamper-proofing needs device
 { "action": "reopen", "rating": 2, "comment": "Pothole is back after rain" }
 ```
 → `200` `CitizenComplaint`. Errors: `409` if not `resolved`, `400` if `reopen` without `comment`, `403` if the user is only following a merged complaint (only the original reporter answers). Without an answer the complaint closes automatically 72 h after resolution.
+
+### 5.7 Appeal a rejection
+**`POST /citizen/complaints/{id}/appeal`** — reporter only, status `rejected`, once per complaint, within **7 days** (`APPEAL_DAYS`) of the rejection
+```json
+{ "reason": "The pole has a KMC number plate, it is a corporation light" }
+```
+`reason`: 5–500 chars. → `200` `CitizenComplaint` with `status: "appealed"`. The **ward rep** (else the mayor) decides — never the officer who rejected it. The citizen gets the usual status push when it is decided: `reopened` (appeal accepted, new SLA) or back to `rejected` (appeal upheld, with the reason in the timeline).
+Errors: `409 INVALID_STATUS_TRANSITION` (not rejected), `409 ALREADY_APPEALED`, `409 APPEAL_WINDOW_CLOSED`, `404` (not your complaint).
+
+New optional `CitizenComplaint` fields:
+```json
+{
+  "appeal_until": "2026-10-23T01:00:03+05:30",
+  "appeal": { "reason": "The pole has a KMC number plate…", "status": "pending", "note": null }
+}
+```
+`appeal_until`: set while an appeal is still possible (status `rejected`, not appealed, window open) — show an **Appeal** button until then; otherwise `null`. `appeal`: `null` until appealed; `status` `pending` · `accepted` · `rejected`, `note` = the ward rep's / mayor's reason. Timeline event types `appealed` and `review_decided` are visible to the citizen.
 
 ### 5.5 Home screen summary
 **`GET /citizen/home`**
@@ -598,6 +624,36 @@ Saved per staff member, so reminders and escalations are not lost when the perso
 `type`: `reminder` · `escalation`. Opening a complaint (`GET /staff/complaints/{id}`) marks its notifications read. Dashboards refresh the bell on WS `complaint.reminder` / `complaint.escalated`.
 
 **Complaint field `last_reminded_at`** (staff view, §3.4): set by `/remind`, cleared when the department acts — status or assignment change (`PATCH`), proof upload, or a comment by an officer / mayor / admin (not by a ward rep). Dashboards show a "Reminded" badge while it is set.
+
+### 6.13 Fairness: rejection reviews, officer accountability, citizen trust
+Officers cannot quietly bury complaints, and citizens cannot flood the system.
+
+**A rejection gets a second look** (`review_pending: true`, ward rep's bell + "Appeals & reviews" list) when:
+- `appeal` — the citizen appealed (§5.7)
+- `audit` — chosen at random (`REJECTION_AUDIT_RATE`, default 10 % of rejections)
+- `re_reported` — someone reports the same category within 50 m in the next 30 days (`REREPORT_DAYS`)
+
+While `appealed`, the department cannot change the status (`409 APPEAL_PENDING`).
+
+**`POST /staff/complaints/{id}/review`** — ward rep (own ward), mayor, admin
+```json
+{ "decision": "overturned", "note": "Pole has KMC plate no. 12-114" }
+```
+`decision`: `upheld` (rejection stays; an appeal goes back to `rejected`) · `overturned` (→ `reopened`, full new SLA). `note` 3–500 chars. → `200` `Complaint`. Notifies the officer who rejected it + the department (bell type `review`). Errors: `409 NO_PENDING_REVIEW`, `403`.
+
+**`GET /staff/complaints?review=pending`** — complaints waiting for a review decision.
+
+New staff `Complaint` fields (§3.4): `rejected_by` `{id, name}` · `review` `{reason, appeal_reason, related_code, requested_at, decision, decided_at, note}` · `review_pending` · `reporter.blocked` · `reporter_trust` (only on `GET /staff/complaints/{id}`).
+
+**Reporter trust** `{ "score": 70, "level": "good", "confirmed_false": 0, "resolved": 0 }` — starts at 70, +3 per resolved complaint, −20 per **confirmed** false complaint (rejection upheld after appeal/review, or not appealed within 7 days) in the last 90 days; 0–100. `level`: `good` ≥ 70 · `watch` ≥ 40 · `low`. Rejections still open to appeal, under review or overturned do not count, so an unfair officer cannot lower a citizen's score.
+
+**`POST /staff/citizens/{user_id}/block`** `{ "reason": "Repeated fake photos" }` / **`POST /staff/citizens/{user_id}/unblock`** — ward rep (citizens of / reporting in their ward), mayor, admin → `User` with `blocked_at`, `blocked_reason`. Blocked citizens get `403 ACCOUNT_BLOCKED` on submit.
+
+**`GET /staff/summary/officers?ward_id=`** — officer accountability (scope as §6.8)
+```json
+{ "items": [ { "officer_id": 6, "name": "A. Shinde", "department": "electricity", "resolved": 0, "rejected": 1, "appealed": 1, "overturned": 1, "pending_reviews": 0, "rejection_rate": 1.0, "overturn_rate": 1.0 } ] }
+```
+Sorted by `overturned`, then `rejection_rate`. Bell types (§6.12) add `appeal` and `review`.
 
 ### 6.11 Sensor readings (machine to machine)
 **`POST /sensors/readings`** — header `X-Sensor-Key: <SENSOR_API_KEY>` (no user login; `401 INVALID_SENSOR_KEY`)
@@ -815,6 +871,7 @@ Alert model:
 |---|---|---|---|
 | 0.1.0 | 2026-10-02 | First draft | — |
 | 0.1.1 | 2026-10-02 | Added `GET /wards` (§4.4), OTP/login error codes, `type` in JWT payload | Paras · *Friend: pending* |
+| 0.1.12 | 2026-10-16 | Fairness (§6.13): status `appealed` (+ `shared/constants.json` transitions), citizen appeal (§5.7, `appeal_until`, `appeal`), review decisions, random audits, re-report flags, officer accountability, reporter trust, blocking, daily complaint limit (`429 DAILY_LIMIT_REACHED`, `403 ACCOUNT_BLOCKED`) | Paras · *Friend: pending (app needs Appeal button + new errors)* |
 | 0.1.11 | 2026-10-16 | Escalate goes one level above the escalating person; `last_reminded_at` + `reminded` filter; staff notifications (§6.12) | Paras · *Friend: not affected* |
 | 0.1.10 | 2026-10-05 | Utilities agent: `GET /staff/ai-suggestions` real fields (`department`, `ward_id`, `status`, timestamps), `work-order`, `/staff/utilities/sensors*`, `POST /sensors/readings`, `ai.forecast_risk`, WS `suggestion.created` | Paras · *Friend: not affected* |
 | 0.1.9 | 2026-10-05 | Escalation implemented (automatic + manual, errors, `reminder` event, `escalated` filter), summary fields (`resolution_rate`, department `total/overdue`, ward `lat/lng/total/overdue/escalated`), public stats `pending` / `generated_at`, WS `complaint.reminder` | Paras · *Friend: pending* |

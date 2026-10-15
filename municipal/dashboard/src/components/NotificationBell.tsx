@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUpCircle, Bell, BellRing, CheckCheck } from 'lucide-react'
+import { ArrowUpCircle, Bell, BellRing, CheckCheck, type LucideIcon, Scale, ShieldQuestion } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -7,6 +7,13 @@ import { useNavigate } from 'react-router-dom'
 import { listNotifications, markAllNotificationsRead, markNotificationRead } from '../api/notifications'
 import type { StaffNotification, StaffRole } from '../api/types'
 import { formatDateTime } from '../lib/format'
+
+const KIND: Record<StaffNotification['type'], { icon: LucideIcon; tone: string }> = {
+  reminder: { icon: BellRing, tone: 'bg-warning-bg text-warning' },
+  escalation: { icon: ArrowUpCircle, tone: 'bg-accent-light text-accent' },
+  appeal: { icon: Scale, tone: 'bg-danger-bg text-danger' },
+  review: { icon: ShieldQuestion, tone: 'bg-info-bg text-info' },
+}
 
 const DETAIL_BASE: Partial<Record<StaffRole, string>> = {
   officer: '/officer/complaints',
@@ -93,8 +100,7 @@ export function NotificationBell({ role }: { role: StaffRole }) {
           <ul className="max-h-[26rem] divide-y divide-neutral-bg overflow-y-auto">
             {!data?.items.length && <li className="px-4 py-8 text-center text-sm text-muted">{t('bell.empty')}</li>}
             {data?.items.map((item) => {
-              const Icon = item.type === 'reminder' ? BellRing : ArrowUpCircle
-              const tone = item.type === 'reminder' ? 'bg-warning-bg text-warning' : 'bg-accent-light text-accent'
+              const { icon: Icon, tone } = KIND[item.type] ?? KIND.escalation
               return (
                 <li key={item.id}>
                   <button

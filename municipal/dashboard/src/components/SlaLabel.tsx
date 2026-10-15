@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { Status } from '../api/types'
 import { formatDuration, hoursUntil } from '../lib/format'
 
-const STOPPED: Status[] = ['resolved', 'closed', 'rejected', 'merged']
+const STOPPED: Status[] = ['resolved', 'closed', 'rejected', 'merged', 'appealed']
 const DUE_SOON_HOURS = 12
 
 /** "3 h left" (amber when < 12 h) or "overdue 5 h" (red). Empty once the SLA no longer applies. */

@@ -37,6 +37,10 @@ class User(Base):
     ward_id: Mapped[int | None] = mapped_column(ForeignKey("wards.id"))
     language: Mapped[str] = mapped_column(String(2), default="en")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Citizens only: blocked by a ward rep / mayor for repeated false complaints (can still log in
+    # and follow their complaints, but cannot file new ones).
+    blocked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    blocked_reason: Mapped[str | None] = mapped_column(String(300))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )

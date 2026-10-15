@@ -1,8 +1,9 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.sql import false
 
 from app.models.base import Base
 from app.models.user import User
@@ -68,6 +69,14 @@ class Complaint(Base):
     # Set when a ward rep / mayor sends a reminder; cleared when the department acts on it
     # (dashboard "Reminded" badge and filter).
     last_reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Fairness (API.md §6.13): who rejected it and when, and the current review of that rejection:
+    # reason (appeal / audit / re_reported), appeal_reason, requested_at, decision (None while
+    # pending, then upheld / overturned), decided_by_id, decided_at, note, related_code
+    rejected_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    rejected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    review: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    # True while the review above waits for a ward rep / mayor decision (list filter)
+    review_pending: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(
@@ -75,6 +84,7 @@ class Complaint(Base):
     )
 
     assigned_to: Mapped[User | None] = relationship(foreign_keys=[assigned_to_id])
+    rejected_by: Mapped[User | None] = relationship(foreign_keys=[rejected_by_id])
     reporter: Mapped[User | None] = relationship(foreign_keys=[reporter_id])
 
 

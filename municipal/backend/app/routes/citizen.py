@@ -16,6 +16,7 @@ from app.models import Complaint, TimelineEvent, User, Ward
 from app.schemas.common import ItemList, Language, Page
 from app.schemas.complaint import (
     AnalyzeOut,
+    AppealIn,
     Category,
     CitizenComplaintOut,
     DuplicateHint,
@@ -23,7 +24,7 @@ from app.schemas.complaint import (
     Status,
     TimelineEventOut,
 )
-from app.services import announcements, live_photo
+from app.services import announcements, fairness, live_photo
 from app.services import complaints as service
 from app.services.media import mime_for, read_image, save_complaint_photo
 from app.services.realtime import hub
@@ -57,6 +58,7 @@ def analyze_photo(
 ):
     """Preview before submitting: AI category, priority, nearby duplicates and whether the photo
     passes the live-photo rules. Saves nothing."""
+    fairness.check_can_submit(db, user)  # blocked / daily limit: no AI spent on spam
     data, extension = read_image(photo)
     check = live_photo.check_live_photo(
         data,
@@ -118,6 +120,7 @@ def submit_complaint(
     location_accuracy_m: Accuracy = None,
     capture_source: CaptureSource = None,
 ):
+    fairness.check_can_submit(db, user)
     data, extension = read_image(photo)
     check = live_photo.check_live_photo(
         data,
@@ -138,6 +141,13 @@ def submit_complaint(
         lng=lng,
         chosen_category=category,
     )
+    # Citizens whose earlier complaints were confirmed false go a little lower in the queue
+    reporter_trust = fairness.trust(db, user.id)
+    priority = triage.priority
+    ai_info = triage.ai_info
+    if reporter_trust["score"] < fairness.LOW_TRUST:
+        priority = max(0, priority - fairness.LOW_TRUST_PENALTY)
+        ai_info = {**(ai_info or {}), "reporter_trust": reporter_trust["score"]}
     complaint = service.create_complaint(
         db,
         reporter=user,
@@ -147,8 +157,8 @@ def submit_complaint(
         description=description,
         address=_clean(address),
         language=language or user.language,
-        priority=triage.priority,
-        ai=triage.ai_info,
+        priority=priority,
+        ai=ai_info,
         embedding=triage.embedding,
     )
     complaint.photo_meta = check.to_json()
@@ -160,6 +170,8 @@ def submit_complaint(
     if original is not None:
         service.merge_into(db, complaint, original)
     else:
+        # same problem reported again near a rejected complaint -> ward rep checks the rejection
+        fairness.check_rereports(db, complaint)
         # e.g. "no water" during an announced shutdown: tell the citizen right away.
         explained = announcements.explaining(db, complaint.category, complaint.ward_id)
         if explained is not None:
@@ -223,8 +235,9 @@ def my_complaint_timeline(complaint_id: int, db: DB, user: Citizen):
         select(TimelineEvent)
         .where(
             TimelineEvent.complaint_id == complaint.id,
-            # Staff comments and reminders are internal; citizens see status changes and notes.
-            TimelineEvent.type.not_in(("comment", "reminder")),
+            # Staff comments, reminders and review requests are internal; citizens see status
+            # changes and notes.
+            TimelineEvent.type.not_in(("comment", "reminder", "review_requested")),
         )
         .order_by(TimelineEvent.created_at, TimelineEvent.id)
     ).all()
@@ -266,3 +279,19 @@ def home(db: DB, user: Citizen) -> dict:
         ],
         "ward": {"id": ward.id, "number": ward.number, "name": ward.name} if ward else None,
     }
+
+
+@router.post("/complaints/{complaint_id}/appeal", response_model=CitizenComplaintOut)
+def appeal_rejection(complaint_id: int, body: AppealIn, db: DB, user: Citizen):
+    """Challenge a rejection (API.md §5.7). The ward rep decides, not the officer who rejected."""
+    complaint = service.get_for_citizen(db, complaint_id, user)
+    fairness.appeal(db, complaint, user, body.reason.strip())
+    db.commit()
+    db.refresh(complaint)
+    hub.publish(
+        "complaint.updated",
+        service.to_staff_out(complaint).model_dump(mode="json"),
+        department=complaint.department,
+        ward_id=complaint.ward_id,
+    )
+    return service.to_citizen_out(complaint)

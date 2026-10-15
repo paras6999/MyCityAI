@@ -103,6 +103,7 @@ export const STATUSES = [
   'closed',
   'reopened',
   'rejected',
+  'appealed',
 ] as const
 export type Status = (typeof STATUSES)[number]
 
@@ -202,9 +203,53 @@ export interface Complaint {
   proof: Proof | null
   feedback: Feedback | null
   resolved_at: string | null
-  reporter: { id: number; name: string | null; phone_masked: string | null } | null
+  reporter: {
+    id: number
+    name: string | null
+    phone_masked: string | null
+    blocked?: boolean
+  } | null
+  /** Officer who rejected it (API.md §6.13) */
+  rejected_by?: { id: number; name: string | null } | null
+  review?: Review | null
+  /** Appeal / random check / re-report waiting for the ward rep or mayor */
+  review_pending?: boolean
+  /** Only on GET /staff/complaints/{id} */
+  reporter_trust?: ReporterTrust | null
   created_at: string
   updated_at: string
+}
+
+/** API.md §6.13 — second look at a rejection */
+export interface Review {
+  reason: 'appeal' | 'audit' | 're_reported'
+  appeal_reason: string | null
+  related_code: string | null
+  requested_at: string
+  decision: 'upheld' | 'overturned' | null
+  decided_at: string | null
+  note: string | null
+}
+
+export interface ReporterTrust {
+  score: number
+  level: 'good' | 'watch' | 'low'
+  confirmed_false: number
+  resolved: number
+}
+
+/** GET /staff/summary/officers */
+export interface OfficerStats {
+  officer_id: number
+  name: string | null
+  department: Department
+  resolved: number
+  rejected: number
+  appealed: number
+  overturned: number
+  pending_reviews: number
+  rejection_rate: number
+  overturn_rate: number
 }
 
 /** API.md §3.6 */
@@ -389,7 +434,7 @@ export interface AiSuggestion {
 /** API.md §6.12 — dashboard bell */
 export interface StaffNotification {
   id: number
-  type: 'reminder' | 'escalation'
+  type: 'reminder' | 'escalation' | 'appeal' | 'review'
   complaint_id: number | null
   title: string
   body: string | null

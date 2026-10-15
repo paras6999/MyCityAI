@@ -8,6 +8,7 @@ import {
   Home,
   Map,
   Megaphone,
+  Scale,
   Settings,
   Sparkles,
   Users,
@@ -40,6 +41,7 @@ export const NAVIGATION: Record<StaffRole, NavItem[]> = {
   ward_rep: [
     { key: 'wardOverview', icon: Home, path: '/ward', end: true },
     { key: 'escalations', icon: AlertTriangle, path: '/ward/escalations' },
+    { key: 'reviews', icon: Scale, path: '/ward/reviews' },
     { key: 'allComplaints', icon: ClipboardList, path: '/ward/complaints' },
     { key: 'utilities', icon: Activity, path: '/ward/utilities' },
     { key: 'postAnnouncement', icon: Megaphone, path: '/ward/announcements' },
@@ -51,6 +53,7 @@ export const NAVIGATION: Record<StaffRole, NavItem[]> = {
     { key: 'departments', icon: Building, path: '/mayor/departments' },
     { key: 'utilities', icon: Activity, path: '/mayor/utilities' },
     { key: 'finalEscalations', icon: AlertTriangle, path: '/mayor/escalations' },
+    { key: 'reviews', icon: Scale, path: '/mayor/reviews' },
     { key: 'allComplaints', icon: ClipboardList, path: '/mayor/complaints' },
     { key: 'infraInsights', icon: Sparkles },
     { key: 'cityAnnouncement', icon: Megaphone, path: '/mayor/announcements' },

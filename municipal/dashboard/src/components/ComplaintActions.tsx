@@ -17,7 +17,7 @@ import { STATUS_TRANSITIONS } from '../lib/constants'
 import { currentPosition } from '../lib/geolocation'
 import { useToast } from './toast/toastContext'
 
-const STOPPED: Status[] = ['resolved', 'closed', 'rejected', 'merged']
+const STOPPED: Status[] = ['resolved', 'closed', 'rejected', 'merged', 'appealed']
 // The escalation level each role works at; they may push a complaint one step above it.
 const ROLE_LEVEL: Partial<Record<Role, number>> = { officer: 0, ward_rep: 1 }
 
@@ -42,7 +42,8 @@ export function ComplaintActions({
   const [escalating, setEscalating] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const next = STATUS_TRANSITIONS[complaint.status] ?? []
+  // An appealed complaint is decided in the review card (ward rep / mayor), not by status change.
+  const next = complaint.status === 'appealed' ? [] : (STATUS_TRANSITIONS[complaint.status] ?? [])
   const canAssign = canEdit && ['new', 'assigned', 'reopened'].includes(complaint.status)
   const isOpen = !STOPPED.includes(complaint.status)
   const myLevel = role ? ROLE_LEVEL[role] : undefined

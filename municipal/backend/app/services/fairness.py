@@ -1,0 +1,292 @@
+"""Fairness & abuse protection (API.md §6.13).
+
+Officers cannot quietly bury complaints, and citizens cannot flood the system:
+- every rejection can be appealed by the citizen and is decided by the ward rep, not the officer
+- a share of rejections is checked at random, and a new report near a rejected one flags it
+- overturned rejections count against the officer; only confirmed ones against the citizen
+- citizens have a trust score, a daily complaint limit, and can be blocked for repeated abuse
+"""
+
+import random
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.agents.duplicates import distance_m
+from app.core.config import get_settings
+from app.core.constants import limit
+from app.core.errors import APIError
+from app.models import Complaint, User
+from app.services import notifications
+from app.services.complaints import _aware, _transition, add_event
+
+TRUST_WINDOW_DAYS = 90
+TRUST_START = 70  # a new citizen
+LOW_TRUST = 40  # below this: lower priority, shown to staff
+LOW_TRUST_PENALTY = 10  # priority points
+DECIDERS = ("ward_rep", "mayor", "admin")
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def is_pending(complaint: Complaint) -> bool:
+    return complaint.review_pending
+
+
+# --- rejections, audits and re-reports ------------------------------------------------
+
+
+def request_review(
+    db: Session,
+    complaint: Complaint,
+    reason: str,
+    *,
+    appeal_reason: str | None = None,
+    related_code: str | None = None,
+) -> None:
+    """Put a rejected / appealed complaint in front of the ward rep. Caller commits."""
+    appealed_before = (complaint.review or {}).get("appealed", False)
+    complaint.review = {
+        "reason": reason,  # appeal | audit | re_reported
+        "appealed": appealed_before or reason == "appeal",  # one appeal per rejection
+        "appeal_reason": appeal_reason,
+        "related_code": related_code,
+        "requested_at": _now().isoformat(),
+        "decision": None,
+        "decided_by_id": None,
+        "decided_at": None,
+        "note": None,
+    }
+    complaint.review_pending = True
+    why = {
+        "appeal": f"Citizen appealed the rejection: {appeal_reason}",
+        "audit": "Random check of a rejection",
+        "re_reported": f"Reported again after rejection ({related_code})",
+    }[reason]
+    if reason != "appeal":  # the appeal itself is already on the timeline
+        add_event(db, complaint, "review_requested", note=why)
+    notifications.notify_review_request(db, complaint, reason, why)
+
+
+def on_rejected(db: Session, complaint: Complaint, actor: User) -> None:
+    """Remember who rejected it; send a share of rejections to the ward rep at random."""
+    complaint.rejected_by_id = actor.id
+    complaint.rejected_at = _now()
+    complaint.review = None
+    complaint.review_pending = False
+    if random.random() < get_settings().rejection_audit_rate:
+        request_review(db, complaint, "audit")
+
+
+def check_rereports(db: Session, new: Complaint) -> list[Complaint]:
+    """A new report of the same problem near a recently rejected complaint suggests the
+    rejection was wrong: flag that complaint for the ward rep. Caller commits."""
+    since = _now() - timedelta(days=get_settings().rereport_days)
+    radius = limit("duplicate_radius_m")
+    candidates = db.scalars(
+        select(Complaint).where(
+            Complaint.id != new.id,
+            Complaint.status == "rejected",
+            Complaint.category == new.category,
+            Complaint.rejected_at >= since,
+        )
+    )
+    flagged = []
+    for old in candidates:
+        if is_pending(old) or distance_m(new.lat, new.lng, old.lat, old.lng) > radius:
+            continue
+        request_review(db, old, "re_reported", related_code=new.code)
+        flagged.append(old)
+    return flagged
+
+
+# --- appeal & decision ---------------------------------------------------------------
+
+
+def appeal(db: Session, complaint: Complaint, citizen: User, reason: str) -> None:
+    """Citizen challenges a rejection; it goes to the ward rep, not back to the officer."""
+    if complaint.reporter_id != citizen.id:
+        raise APIError(403, "FORBIDDEN", "Only the citizen who reported this can appeal")
+    if complaint.status != "rejected":
+        raise APIError(
+            409, "INVALID_STATUS_TRANSITION", "Only a rejected complaint can be appealed"
+        )
+    if (complaint.review or {}).get("appealed"):
+        raise APIError(409, "ALREADY_APPEALED", "This complaint was already appealed once")
+    days = get_settings().appeal_days
+    if complaint.rejected_at and _now() - _aware(complaint.rejected_at) > timedelta(days=days):
+        raise APIError(409, "APPEAL_WINDOW_CLOSED", f"Appeals are possible for {days} days")
+    _transition(db, complaint, citizen, "appealed", None)
+    add_event(db, complaint, "appealed", citizen, note=reason)
+    request_review(db, complaint, "appeal", appeal_reason=reason)
+    complaint.updated_at = _now()
+
+
+def decide(db: Session, complaint: Complaint, actor: User, decision: str, note: str) -> None:
+    """Ward rep / mayor: uphold the rejection or overturn it (reopens it). Caller commits."""
+    if actor.role not in DECIDERS:
+        raise APIError(403, "FORBIDDEN", "Only the ward rep or the mayor decides reviews")
+    if not is_pending(complaint):
+        raise APIError(409, "NO_PENDING_REVIEW", "There is nothing to review for this complaint")
+    review = complaint.review
+    now = _now()
+    complaint.review = {
+        **review,
+        "decision": decision,
+        "decided_by_id": actor.id,
+        "decided_at": now.isoformat(),
+        "note": note,
+    }
+    complaint.review_pending = False
+    is_appeal = review["reason"] == "appeal"
+    if decision == "overturned":
+        _transition(db, complaint, actor, "reopened", f"Reopened after review: {note}")
+        # the department gets the full SLA again from now
+        complaint.sla_due_at = now + timedelta(hours=complaint.sla_hours)
+        complaint.sla_breached_at = None
+        if is_appeal:
+            add_event(db, complaint, "review_decided", actor, note=f"Appeal accepted: {note}")
+    elif is_appeal:
+        _transition(db, complaint, actor, "rejected", None)
+        add_event(db, complaint, "review_decided", actor, note=f"Appeal rejected: {note}")
+    else:  # audit / re-report upheld: internal, the citizen already saw the rejection
+        add_event(db, complaint, "comment", actor, note=f"Rejection checked and upheld: {note}")
+    complaint.updated_at = now
+    notifications.notify_review_decided(db, complaint, actor, decision, note)
+
+
+# --- citizens: trust score, blocking, daily limit -----------------------------------
+
+
+def trust(db: Session, user_id: int) -> dict:
+    """0-100. Starts at 70; +3 per resolved complaint, -20 per *confirmed* false complaint
+    (rejection upheld after appeal or review, or not appealed within the appeal window) in the
+    last 90 days. Rejections still open to appeal / review, or overturned, do not count."""
+    since = _now() - timedelta(days=TRUST_WINDOW_DAYS)
+    window = timedelta(days=get_settings().appeal_days)
+    rows = db.scalars(
+        select(Complaint).where(Complaint.reporter_id == user_id, Complaint.created_at >= since)
+    ).all()
+    confirmed = 0
+    resolved = 0
+    for c in rows:
+        if c.status in ("resolved", "closed"):
+            resolved += 1
+        elif c.status == "rejected" and not is_pending(c):
+            upheld = (c.review or {}).get("decision") == "upheld"
+            expired = c.rejected_at is not None and _now() - _aware(c.rejected_at) > window
+            if upheld or expired:
+                confirmed += 1
+    score = max(0, min(100, TRUST_START + 3 * resolved - 20 * confirmed))
+    level = "good" if score >= 70 else "watch" if score >= LOW_TRUST else "low"
+    return {"score": score, "level": level, "confirmed_false": confirmed, "resolved": resolved}
+
+
+def check_can_submit(db: Session, user: User) -> None:
+    """Blocked citizens and the daily limit (raises APIError)."""
+    if user.blocked_at is not None:
+        raise APIError(
+            403, "ACCOUNT_BLOCKED",
+            "Your account cannot file new complaints. Contact your ward office.",
+        )  # fmt: skip
+    cap = get_settings().daily_complaint_limit
+    since = _now() - timedelta(hours=24)
+    count = (
+        db.scalar(
+            select(func.count(Complaint.id)).where(
+                Complaint.reporter_id == user.id, Complaint.created_at >= since
+            )
+        )
+        or 0
+    )
+    if count >= cap:
+        oldest = db.scalar(
+            select(func.min(Complaint.created_at)).where(
+                Complaint.reporter_id == user.id, Complaint.created_at >= since
+            )
+        )
+        retry = max(1, int((_aware(oldest) + timedelta(hours=24) - _now()).total_seconds() // 60))
+        raise APIError(
+            429, "DAILY_LIMIT_REACHED",
+            f"You can file {cap} complaints per day. Try again later.",
+            {"limit": cap, "retry_after_minutes": retry},
+        )  # fmt: skip
+
+
+def set_blocked(db: Session, actor: User, citizen: User, reason: str | None) -> None:
+    """Block (with a reason) or unblock (reason None) a citizen. Caller commits."""
+    if actor.role not in DECIDERS:
+        raise APIError(403, "FORBIDDEN", "Only the ward rep or the mayor can block citizens")
+    if citizen.role != "citizen":
+        raise APIError(400, "VALIDATION_ERROR", "Only citizen accounts can be blocked")
+    if actor.role == "ward_rep" and citizen.ward_id != actor.ward_id:
+        reported_here = db.scalar(
+            select(Complaint.id).where(
+                Complaint.reporter_id == citizen.id, Complaint.ward_id == actor.ward_id
+            )
+        )
+        if reported_here is None:
+            raise APIError(403, "FORBIDDEN", "You can only block citizens of your ward")
+    citizen.blocked_at = _now() if reason else None
+    citizen.blocked_reason = reason
+
+
+# --- officer accountability --------------------------------------------------------
+
+
+def officer_stats(db: Session, viewer: User, ward_id: int | None = None) -> list[dict]:
+    """Per officer: resolved, rejected, rejection rate, appeals, overturned rejections."""
+    stmt = select(Complaint)
+    if viewer.role == "officer":
+        stmt = stmt.where(Complaint.department == viewer.department)
+    elif viewer.role == "ward_rep":
+        stmt = stmt.where(Complaint.ward_id == viewer.ward_id)
+    if ward_id is not None:
+        stmt = stmt.where(Complaint.ward_id == ward_id)
+    rows = db.scalars(stmt).all()
+    officers = {
+        u.id: u
+        for u in db.scalars(select(User).where(User.role == "officer", User.is_active.is_(True)))
+    }
+    stats: dict[int, dict] = {}
+
+    def entry(officer_id: int) -> dict:
+        officer = officers[officer_id]
+        return stats.setdefault(
+            officer_id,
+            {
+                "officer_id": officer_id,
+                "name": officer.name,
+                "department": officer.department,
+                "resolved": 0,
+                "rejected": 0,
+                "appealed": 0,
+                "overturned": 0,
+                "pending_reviews": 0,
+            },
+        )
+
+    for c in rows:
+        if c.assigned_to_id in officers and c.status in ("resolved", "closed"):
+            entry(c.assigned_to_id)["resolved"] += 1
+        if c.rejected_by_id in officers:
+            e = entry(c.rejected_by_id)
+            e["rejected"] += 1
+            review = c.review or {}
+            if review.get("reason") == "appeal":
+                e["appealed"] += 1
+            if review.get("decision") == "overturned":
+                e["overturned"] += 1
+            if is_pending(c):
+                e["pending_reviews"] += 1
+    for e in stats.values():
+        decided = e["resolved"] + e["rejected"]
+        e["rejection_rate"] = round(e["rejected"] / decided, 3) if decided else 0.0
+        e["overturn_rate"] = round(e["overturned"] / e["rejected"], 3) if e["rejected"] else 0.0
+    # Most worrying first: overturned rejections, then rejection rate
+    return sorted(
+        stats.values(), key=lambda e: (-e["overturned"], -e["rejection_rate"], e["name"] or "")
+    )
