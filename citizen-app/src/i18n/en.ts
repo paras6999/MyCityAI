@@ -20,6 +20,7 @@ const en = {
   'nav.report': 'Report',
   'nav.complaints': 'My Complaints',
   'nav.notifications': 'Notifications',
+  'nav.announcements': "Announcements",
   'nav.profile': 'Profile',
 
   'auth.loginTitle': 'Welcome back',

@@ -22,6 +22,7 @@ const hi: Record<TranslationKey, string> = {
   'nav.report': 'शिकायत',
   'nav.complaints': 'मेरी शिकायतें',
   'nav.notifications': 'सूचनाएँ',
+  'nav.announcements': "घोषणाएँ",
   'nav.profile': 'प्रोफ़ाइल',
 
   'auth.loginTitle': 'वापसी पर स्वागत है',

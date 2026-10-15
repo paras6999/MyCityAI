@@ -22,6 +22,7 @@ const mr: Record<TranslationKey, string> = {
   'nav.report': 'तक्रार',
   'nav.complaints': 'माझ्या तक्रारी',
   'nav.notifications': 'सूचना',
+  'nav.announcements': "घोषणा",
   'nav.profile': 'प्रोफाइल',
 
   'auth.loginTitle': 'पुन्हा स्वागत',

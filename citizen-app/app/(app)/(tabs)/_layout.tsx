@@ -12,7 +12,7 @@ const TABS: { name: string; label: TranslationKey; icon: IconName; active: IconN
   { name: 'home', label: 'nav.home', icon: 'home-outline', active: 'home' },
   { name: 'report', label: 'nav.report', icon: 'plus-circle-outline', active: 'plus-circle' },
   { name: 'complaints', label: 'nav.complaints', icon: 'clipboard-text-outline', active: 'clipboard-text' },
-  { name: 'notifications', label: 'nav.notifications', icon: 'bell-outline', active: 'bell' },
+  { name: 'announcements', label: 'nav.announcements', icon: 'bullhorn-outline', active: 'bullhorn' },
   { name: 'profile', label: 'nav.profile', icon: 'account-outline', active: 'account' },
 ]
 
@@ -50,6 +50,8 @@ export default function TabsLayout() {
           }}
         />
       ))}
+      {/* Still a route (opened from the bell and push taps), but no longer in the tab bar. */}
+      <Tabs.Screen name="notifications" options={{ href: null }} />
     </Tabs>
   )
 }
