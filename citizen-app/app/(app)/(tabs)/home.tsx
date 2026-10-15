@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { ImageBackground, Pressable, StyleSheet, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { complaintsApi } from '../../../src/api/complaints'
 import type { Complaint } from '../../../src/api/types'
@@ -17,6 +18,10 @@ import { useNotifications } from '../../../src/store/notifications'
 import { colors, radius, shadow, spacing, toneColors } from '../../../src/theme'
 
 
+// Kolhapur skyline behind the top of Home (assets/kolhapur.webp).
+const CITY_NAME = 'Kolhapur'
+const KOLHAPUR_IMAGE = require('../../../assets/kolhapur.webp')
+
 function useGreeting() {
   const { t } = useI18n()
   const hour = new Date().getHours()
@@ -28,6 +33,7 @@ export default function HomeScreen() {
   const router = useRouter()
   const { user } = useAuth()
   const { unreadCount } = useNotifications()
+  const insets = useSafeAreaInsets()
   const greeting = useGreeting()
 
   const home = useQuery(() => complaintsApi.home())
@@ -60,17 +66,24 @@ export default function HomeScreen() {
     router.push(type ? { pathname: '/report', params: { type } } : '/report')
 
   return (
-    <Screen refreshing={refreshing} onRefresh={refresh}>
-      <View style={styles.header}>
+    <Screen refreshing={refreshing} onRefresh={refresh} edges="none">
+      <ImageBackground source={KOLHAPUR_IMAGE} style={[styles.city, { paddingTop: insets.top + spacing.md }]} accessibilityLabel={CITY_NAME}>
+        <View style={styles.cityOverlay} />
+        <View style={styles.cityTop}>
+          <View style={styles.cityTag}>
+            <Icon name="map-marker" size={14} color="#FFFFFF" />
+            <Text variant="caption" color="#FFFFFF" style={{ fontWeight: '700' }}>{CITY_NAME}</Text>
+          </View>
+          <IconButton icon="bell-outline" label={t('nav.notifications')} color="#FFFFFF" badge={unreadCount > 0} onPress={() => router.push('/notifications')} />
+        </View>
         <Pressable accessibilityRole="button" accessibilityLabel={t('nav.profile')} onPress={() => router.push('/profile')} style={styles.who}>
           <Avatar name={user?.name ?? null} />
           <View style={{ flexShrink: 1 }}>
-            <Text variant="small" color={colors.textMuted}>{greeting}</Text>
-            <Text variant="h2" numberOfLines={1}>{user?.name ?? t('home.citizen')}</Text>
+            <Text variant="small" color="#E2E8F0">{greeting}</Text>
+            <Text variant="h2" color="#FFFFFF" numberOfLines={1}>{user?.name ?? t('home.citizen')}</Text>
           </View>
         </Pressable>
-        <IconButton icon="bell-outline" label={t('nav.notifications')} badge={unreadCount > 0} onPress={() => router.push('/notifications')} />
-      </View>
+      </ImageBackground>
 
       {/* Ward / city notices first: water cuts and emergencies must be seen before anything else. */}
       {home.data?.announcements.length ? (
@@ -145,7 +158,11 @@ function RecentList({ loading, error, items, onRetry, onReport }: { loading: boo
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  // Full-width, square-cornered city photo: negative margins cancel the screen padding so it reaches the edges and the top.
+  city: { marginHorizontal: -spacing.lg, marginTop: -spacing.lg, minHeight: 210, overflow: 'hidden', paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, justifyContent: 'space-between', backgroundColor: colors.navy },
+  cityOverlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(15, 42, 74, 0.38)' },
+  cityTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  cityTag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: 'rgba(15, 42, 74, 0.55)' },
   who: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexShrink: 1 },
   hero: { backgroundColor: colors.primary, borderRadius: radius.xl, padding: spacing.xl, gap: spacing.sm, ...shadow.card },
   heroIcon: { width: 48, height: 48, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xs },
