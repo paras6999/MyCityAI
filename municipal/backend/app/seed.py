@@ -58,9 +58,11 @@ STAFF = [
     ("officer.electricity", "A. Shinde", "officer", "electricity", None),
     ("officer.drainage", "M. Pawar", "officer", "drainage", None),
     ("officer.health", "Dr. K. More", "officer", "health", None),
+    ("wardrep.2", "Ward 2 Representative", "ward_rep", None, 2),
     ("wardrep.7", "Ward 7 Representative", "ward_rep", None, 7),
     ("wardrep.11", "Ward 11 Representative", "ward_rep", None, 11),
     ("wardrep.12", "Ward 12 Representative", "ward_rep", None, 12),
+    ("wardrep.14", "Ward 14 Representative", "ward_rep", None, 14),
     ("wardrep.16", "Ward 16 Representative", "ward_rep", None, 16),
 ]
 
