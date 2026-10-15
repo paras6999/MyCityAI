@@ -3,19 +3,21 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { complaintsApi } from '../../../src/api/complaints'
 import type { Complaint } from '../../../src/api/types'
+import { VoiceSheet } from '../../../src/components/VoiceSheet'
 import { AnnouncementCard } from '../../../src/components/AnnouncementCard'
 import { ComplaintCard } from '../../../src/components/complaint'
 import { Screen } from '../../../src/components/Screen'
 import { EmptyState, ErrorState, ListSkeleton, Skeleton } from '../../../src/components/feedback'
-import { Avatar, Button, Card, Icon, IconButton, SectionHeader, Text } from '../../../src/components/ui'
+import { Avatar, Button, Card, Icon, SectionHeader, Text } from '../../../src/components/ui'
 import { useQuery } from '../../../src/hooks/useApi'
 import { useI18n } from '../../../src/i18n'
 import { localized } from '../../../src/lib/format'
 import { ISSUE_TYPES, errorMessage, groupOf } from '../../../src/lib/domain'
 import { useAuth } from '../../../src/store/auth'
-import { useNotifications } from '../../../src/store/notifications'
 import { colors, radius, shadow, spacing, toneColors } from '../../../src/theme'
 
+
+const CITY_NAME = 'Kolhapur'
 
 function useGreeting() {
   const { t } = useI18n()
@@ -27,8 +29,8 @@ export default function HomeScreen() {
   const { t } = useI18n()
   const router = useRouter()
   const { user } = useAuth()
-  const { unreadCount } = useNotifications()
   const greeting = useGreeting()
+  const [voiceOpen, setVoiceOpen] = useState(false)
 
   const home = useQuery(() => complaintsApi.home())
   // The backend has no stats endpoint, so the counts come from the citizen's own list (max page size).
@@ -62,6 +64,10 @@ export default function HomeScreen() {
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <View style={styles.header}>
+        <View style={styles.cityTag}>
+          <Icon name="map-marker" size={14} color={colors.primary} />
+          <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>{CITY_NAME}</Text>
+        </View>
         <Pressable accessibilityRole="button" accessibilityLabel={t('nav.profile')} onPress={() => router.push('/profile')} style={styles.who}>
           <Avatar name={user?.name ?? null} />
           <View style={{ flexShrink: 1 }}>
@@ -69,7 +75,15 @@ export default function HomeScreen() {
             <Text variant="h2" numberOfLines={1}>{user?.name ?? t('home.citizen')}</Text>
           </View>
         </Pressable>
-        <IconButton icon="bell-outline" label={t('nav.notifications')} badge={unreadCount > 0} onPress={() => router.push('/notifications')} />
+      </View>
+
+      <View>
+        <SectionHeader title={t('home.updates')} action={t('common.viewAll')} onAction={() => router.push('/announcements')} />
+        {home.data?.announcements.length ? (
+          <View style={{ gap: spacing.md }}>{home.data.announcements.map((a) => <AnnouncementCard key={a.id} item={a} />)}</View>
+        ) : (
+          <Card><Text variant="small" color={colors.textMuted}>{t('home.updatesEmpty')}</Text></Card>
+        )}
       </View>
 
       <View style={styles.hero}>
@@ -77,6 +91,7 @@ export default function HomeScreen() {
         <Text variant="h2" color="#FFFFFF">{t('home.heroTitle')}</Text>
         <Text color="#DBEAFE">{t('home.heroBody')}</Text>
         <Button label={t('home.heroCta')} icon="camera-outline" onPress={() => startReport()} style={styles.heroButton} variant="secondary" />
+        <Button label={t('voice.button')} icon="microphone" onPress={() => setVoiceOpen(true)} style={styles.voiceButton} variant="secondary" />
       </View>
 
       <View>
@@ -122,14 +137,11 @@ export default function HomeScreen() {
         <Icon name="chevron-right" size={20} color={colors.textFaint} />
       </Card>
 
-      <View>
-        <SectionHeader title={t('home.updates')} action={t('common.viewAll')} onAction={() => router.push('/announcements')} />
-        {home.data?.announcements.length ? (
-          <View style={{ gap: spacing.md }}>{home.data.announcements.map((a) => <AnnouncementCard key={a.id} item={a} />)}</View>
-        ) : (
-          <Card><Text variant="small" color={colors.textMuted}>{t('home.updatesEmpty')}</Text></Card>
-        )}
-      </View>
+      <VoiceSheet
+        visible={voiceOpen}
+        onClose={() => setVoiceOpen(false)}
+        onUse={(text) => { setVoiceOpen(false); router.push({ pathname: '/report', params: { voice: text, vn: String(Date.now()) } }) }}
+      />
     </Screen>
   )
 }
@@ -145,11 +157,13 @@ function RecentList({ loading, error, items, onRetry, onReport }: { loading: boo
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  header: { gap: spacing.md },
+  cityTag: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.primaryLight },
   who: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexShrink: 1 },
   hero: { backgroundColor: colors.primary, borderRadius: radius.xl, padding: spacing.xl, gap: spacing.sm, ...shadow.card },
   heroIcon: { width: 48, height: 48, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xs },
   heroButton: { marginTop: spacing.md, backgroundColor: '#FFFFFF' },
+  voiceButton: { marginTop: spacing.xs },
   quickGrid: { flexDirection: 'row', gap: spacing.sm },
   quick: { flex: 1, alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md, paddingHorizontal: 2, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border },
   quickIcon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },

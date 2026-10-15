@@ -13,6 +13,7 @@ import { colors, radius, spacing } from '../../theme'
 import { PriorityBadge } from '../complaint'
 import { Skeleton } from '../feedback'
 import { LocationMap } from '../map/LocationMap'
+import { AssistantPanel } from './AssistantPanel'
 import { Banner, Button, Card, Icon, Input, Pill, Text } from '../ui'
 
 const MAX_DESCRIPTION = 1000 // shared/constants.json limits.description_max_chars
@@ -177,6 +178,7 @@ export function DetailsStep() {
       <Input label={`${t('report.descTitle')} (${t('common.optional')})`} value={draft.description} multiline maxLength={MAX_DESCRIPTION}
         placeholder={t('report.descPlaceholder')} onChangeText={(description) => update({ description, analysis: null })}
         hint={`${draft.description.length}/${MAX_DESCRIPTION}`} />
+      <AssistantPanel />
     </View>
   )
 }

@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { ApiError } from '../../../src/api/client'
 import { complaintsApi } from '../../../src/api/complaints'
+import { suggestCategory } from '../../../src/assistant/complaintAssistant'
 import { ConfirmDialog } from '../../../src/components/Dialog'
 import { Screen } from '../../../src/components/Screen'
 import { AnalysisStep, CategoryStep, DetailsStep, LocationStep, PhotoStep, ReviewStep, analysisKey } from '../../../src/components/report/steps'
@@ -15,7 +16,7 @@ import { colors, radius, spacing } from '../../../src/theme'
 export default function ReportScreen() {
   const { t, language } = useI18n()
   const router = useRouter()
-  const { type } = useLocalSearchParams<{ type?: string }>()
+  const { type, voice, vn } = useLocalSearchParams<{ type?: string; voice?: string; vn?: string }>()
   const { draft, update, reset, isDirty, chosenCategory } = useReport()
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -27,6 +28,17 @@ export default function ReportScreen() {
     if (issue) update({ issueType: issue.type as IssueType, step: draft.photo ? draft.step : 'photo' })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type])
+
+  // Text from the voice sheet goes into the normal flow: it becomes the description and, when its words
+  // point to a category, that category is preselected (the same keywords the AI Complaint Assistant uses).
+  useEffect(() => {
+    const spoken = voice?.trim()
+    if (!spoken) return
+    const guess = suggestCategory(spoken.toLowerCase())
+    const issueType = draft.issueType ?? (guess !== 'other' ? guess : null)
+    update({ description: spoken, analysis: null, ...(issueType ? { issueType, step: draft.photo ? draft.step : 'photo' } : {}) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voice, vn])
 
   const index = REPORT_STEPS.indexOf(draft.step)
   const go = (offset: number) => {
