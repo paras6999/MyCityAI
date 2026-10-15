@@ -146,7 +146,7 @@ def submit_complaint(
     priority = triage.priority
     ai_info = triage.ai_info
     if reporter_trust["score"] < fairness.LOW_TRUST:
-        priority = max(0, priority - fairness.LOW_TRUST_PENALTY)
+        priority = max(0, priority - service.LOW_TRUST_PENALTY)
         ai_info = {**(ai_info or {}), "reporter_trust": reporter_trust["score"]}
     complaint = service.create_complaint(
         db,

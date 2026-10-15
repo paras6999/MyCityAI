@@ -24,7 +24,6 @@ from app.services.complaints import _aware, _transition, add_event
 TRUST_WINDOW_DAYS = 90
 TRUST_START = 70  # a new citizen
 LOW_TRUST = 40  # below this: lower priority, shown to staff
-LOW_TRUST_PENALTY = 10  # priority points
 DECIDERS = ("ward_rep", "mayor", "admin")
 
 

@@ -72,7 +72,7 @@
 - **Officer accountability:** `GET /staff/summary/officers` — rejected, rejection rate, appealed, overturned. Shown on ward rep + mayor overviews.
 - **Citizen side:** daily limit (10 / 24 h, `429`), trust score (70 start, +3 resolved, −20 only for *confirmed* false complaints, so an unfair officer cannot lower it), low trust (<40) → −10 priority, ward rep / mayor can block (`403 ACCOUNT_BLOCKED`).
 - Dashboard: "Appeals & reviews" page (ward rep, mayor), review card with uphold / overturn on the complaint page, trust chip + block button, officer accountability table, bell icons for appeal / review.
-- `shared/constants.json` changed (status `appealed`, transitions, event types) — **friend must add the Appeal button** (see `citizen-app-fixes.md`). 184 tests.
+- `shared/constants.json` changed (status `appealed`, transitions, event types) — **friend must add the Appeal button** (see `citizen-app-fixes.md`). 185 tests.
 
 ### 2026-10-05 — Municipal Phase 8 (Utilities agent)
 - Branches `backend/phase8-utilities` and `dashboard/phase8-utilities`.

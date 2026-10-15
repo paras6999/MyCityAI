@@ -226,3 +226,28 @@ def test_officer_stats_count_overturned_rejections(client):
     assert roads["appealed"] == 1
     assert roads["overturned"] == 1
     assert roads["overturn_rate"] == 1.0
+
+
+def test_low_trust_reporter_gets_lower_priority_even_after_rescoring(client, db):
+    from app.services.complaints import rescore
+
+    token = citizen_token(client)
+    for category in ("garbage", "streetlight"):  # two confirmed false complaints -> trust 30
+        complaint = submit(client, token, category=category)
+        reject(
+            client,
+            complaint["id"],
+            username="officer.waste" if category == "garbage" else "officer.electricity",
+        )
+        appeal(client, token, complaint["id"])
+        decide(client, complaint["id"], "upheld")
+
+    low = submit(client, token, category="pothole")
+    normal = submit(
+        client, citizen_token(client, "+919833333333"), category="pothole", lat="16.7100"
+    )
+    stored = db.get(Complaint, low["id"])
+    assert stored.ai["reporter_trust"] == 30
+    assert low["priority_level"] in ("low", "medium")
+    rescore(stored)
+    assert stored.priority_score < db.get(Complaint, normal["id"]).priority_score

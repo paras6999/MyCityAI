@@ -38,6 +38,7 @@ SLA_STOPPED = ("resolved", "closed", "rejected", "merged", "appealed")
 # Re-routing to another department is only allowed before work starts.
 REROUTABLE = ("new", "assigned", "reopened")
 
+LOW_TRUST_PENALTY = 10  # priority points for reporters with low trust (API.md §6.13)
 SortOption = Literal["priority", "created_at", "sla_due_at"]
 SlaFilter = Literal["overdue", "due_soon"]
 
@@ -143,13 +144,16 @@ def rescore(complaint: Complaint) -> None:
     ai = complaint.ai or {}
     created, due = _aware(complaint.created_at), _aware(complaint.sla_due_at)
     window = (due - created).total_seconds() or 1
-    complaint.priority_score = compute_priority(
+    score = compute_priority(
         severity=ai.get("severity") or DEFAULT_SEVERITY.get(complaint.category, 50),
         duplicate_count=complaint.duplicate_count,
         sensitive_location=bool(ai.get("sensitive_location")),
         sla_elapsed_fraction=(_now() - created).total_seconds() / window,
         forecast_risk=ai.get("forecast_risk") or 0.0,
     )
+    if ai.get("reporter_trust") is not None:  # low-trust reporter (fairness.py)
+        score = max(0, score - LOW_TRUST_PENALTY)
+    complaint.priority_score = score
 
 
 def merge_into(db: Session, duplicate: Complaint, original: Complaint) -> None:
