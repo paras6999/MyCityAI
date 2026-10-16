@@ -167,3 +167,23 @@ def test_rep_moves_complaint_to_the_right_ward(client):
     ).json()["items"]
     moved = next(e for e in timeline if e["type"] == "ward_changed")
     assert moved["note"].startswith("Prabhag 12 → Prabhag 6")
+
+
+def test_reassign_moves_sensors_into_their_ward(db):
+    from sqlalchemy import select
+
+    from app.models import Sensor, Ward
+    from app.reassign_wards import move_sensors
+
+    ward = db.scalar(select(Ward).where(Ward.number == 12))
+    # placed at the old sample "ward 12 centre", which is in ward 16 on the official map
+    sensor = Sensor(
+        code="W12-FLOW", name="Water flow", kind="water_flow", unit="m3/h", department="water",
+        ward_id=ward.id, lat=16.6968, lng=74.2530, capacity=300.0,
+    )  # fmt: skip
+    db.add(sensor)
+    db.commit()
+
+    assert move_sensors(db) == 1
+    assert geo.locate(sensor.lat, sensor.lng).number == 12
+    assert move_sensors(db) == 0  # already inside: left alone
