@@ -7,6 +7,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { type ComplaintFilters, listComplaints } from '../api/complaints'
 import { CATEGORIES, type Category, STATUSES, type Status } from '../api/types'
 import { EscalationBadge } from '../components/EscalationBadge'
+import { ExportButtons } from '../components/ExportButtons'
 import { ReminderBadge } from '../components/ReminderBadge'
 import { PriorityBadge } from '../components/PriorityBadge'
 import { SlaLabel } from '../components/SlaLabel'
@@ -99,19 +100,22 @@ export function ComplaintQueuePage({
           <h1 className="text-xl font-bold">{t(titleKey)}</h1>
           <p className="mt-1 text-sm text-muted">{t(subtitleKey)}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          className="flex items-center gap-1.5 rounded-lg bg-surface px-3 py-2 text-xs font-medium text-muted shadow-sm hover:text-text"
-        >
-          <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} aria-hidden />
-          {t('queue.refresh')}
-        </button>
+        <div className="flex gap-2 print:hidden">
+          <ExportButtons filters={filters} />
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="flex items-center gap-1.5 rounded-lg bg-surface px-3 py-2 text-xs font-medium text-muted shadow-sm hover:text-text"
+          >
+            <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} aria-hidden />
+            {t('queue.refresh')}
+          </button>
+        </div>
       </div>
 
       {header && <div className="mt-5">{header}</div>}
 
-      <div className="mt-5 flex flex-wrap gap-2 rounded-xl bg-surface p-3 shadow-sm">
+      <div className="mt-5 flex flex-wrap gap-2 rounded-xl bg-surface p-3 shadow-sm print:hidden">
         <label className="relative min-w-56 flex-1">
           <Search size={16} className="absolute left-2.5 top-2.5 text-faint" aria-hidden />
           <span className="sr-only">{t('queue.search')}</span>

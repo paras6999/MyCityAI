@@ -122,3 +122,26 @@ def test_history_seed_fills_the_charts(client, db):
     body = get(client, staff_token(client, "mayor"), "/staff/summary/departments")
     assert len(body["items"]) == 6
     assert all(0 < d["resolution_rate"] <= 1 for d in body["items"])
+
+
+def test_reset_demo_starts_clean(client, db):
+    from app.models import Announcement, TimelineEvent, User
+    from app.seed import DEMO_COMPLAINTS, reset_demo, seed_demo
+
+    citizen = citizen_token(client)
+    submit(client, citizen, category="pothole")
+    blocked = db.query(User).filter(User.role == "citizen").first()
+    blocked.blocked_reason = "test"
+    blocked.blocked_at = datetime.now(UTC)
+    db.add(
+        Announcement(title={"en": "Old"}, message={"en": "Old"}, priority="general", city_wide=True)
+    )
+    db.commit()
+
+    assert reset_demo(db) == 1
+    assert db.query(Complaint).count() == 0
+    assert db.query(TimelineEvent).count() == 0
+    assert db.query(Announcement).count() == 0
+    db.refresh(blocked)
+    assert blocked.blocked_at is None
+    assert seed_demo(db) == len(DEMO_COMPLAINTS)  # demo data can be added again

@@ -8,8 +8,8 @@ import { RateBar, Section } from '../components/summary/Section'
 import { WardHeatmap } from '../components/summary/WardHeatmap'
 import { formatPercent, rateTone, TONE_TEXT } from '../lib/format'
 
-/** Mayor: every ward on the map plus a table, most pending first. */
-export function WardsPage() {
+/** Mayor / commissioner: every ward on the map plus a table, most pending first. */
+export function WardsPage({ base = '/mayor' }: { base?: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { data, isError } = useQuery({ queryKey: ['summary', 'wards'], queryFn: getWardSummary })
@@ -29,7 +29,7 @@ export function WardsPage() {
           <WardHeatmap
             wards={data}
             height="h-[28rem]"
-            onSelect={(w) => navigate(`/mayor/complaints?ward_id=${w.ward_id}`)}
+            onSelect={(w) => navigate(`${base}/complaints?ward_id=${w.ward_id}`)}
           />
         ) : (
           <p className="py-6 text-center text-sm text-muted">{t('common.loading')}</p>
@@ -55,7 +55,7 @@ export function WardsPage() {
                 return (
                   <tr key={w.ward_id} className="border-b border-neutral-bg last:border-0">
                     <td className="py-2.5 pr-3">
-                      <Link to={`/mayor/complaints?ward_id=${w.ward_id}`} className="font-medium hover:text-primary">
+                      <Link to={`${base}/complaints?ward_id=${w.ward_id}`} className="font-medium hover:text-primary">
                         {t('overview.wardLabel', { number: w.number, name: w.name })}
                       </Link>
                     </td>

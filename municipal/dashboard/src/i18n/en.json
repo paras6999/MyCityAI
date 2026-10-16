@@ -15,7 +15,7 @@
     "officer": "Department Officer",
     "ward_rep": "Ward Representative",
     "mayor": "Mayor",
-    "admin": "Administrator"
+    "admin": "Commissioner (Admin)"
   },
   "departments": {
     "water": "Water Supply",
@@ -47,29 +47,23 @@
     "wards": "Wards",
     "slaSettings": "SLA Settings",
     "utilities": "Utilities",
-    "reviews": "Appeals & reviews"
+    "reviews": "Appeals & reviews",
+    "commissionerView": "Commissioner's View"
   },
   "home": {
     "title": {
       "officer": "My Complaints",
       "ward_rep": "Ward Overview",
       "mayor": "City Overview",
-      "admin": "Administration"
+      "admin": "Commissioner's Overview"
     },
     "scopeDepartment": "{{department}} department",
     "scopeWard": "{{name}}",
-    "scopeCity": "All wards and departments",
-    "comingTitle": "You're signed in",
-    "coming": {
-      "officer": "Your AI-sorted complaint queue appears here in Phase 2.",
-      "ward_rep": "Ward KPIs and the escalation inbox appear here in Phase 7.",
-      "mayor": "City KPIs, the ward heatmap and department ranking appear here in Phase 7.",
-      "admin": "User, ward and SLA management will appear here."
-    }
+    "scopeCity": "All wards and departments"
   },
   "login": {
     "title": "Staff sign in",
-    "description": "For department officers, ward representatives and the mayor's office.",
+    "description": "For the commissioner's office, department officers, ward representatives and the mayor's office.",
     "username": "Username",
     "password": "Password",
     "submit": "Sign in",
@@ -553,5 +547,51 @@
       "answered": "Escalations answered",
       "response": "Avg. response"
     }
+  },
+  "lang": {
+    "label": "Language",
+    "en": "English",
+    "mr": "मराठी"
+  },
+  "export": {
+    "excel": "Download Excel",
+    "pdf": "Print / PDF",
+    "preparing": "Preparing…",
+    "done_one": "Excel file ready: {{count}} complaint",
+    "done_other": "Excel file ready: {{count}} complaints",
+    "failed": "Could not create the file. Please try again.",
+    "yes": "Yes",
+    "col": {
+      "code": "Complaint ID",
+      "reported": "Reported on",
+      "category": "Problem",
+      "department": "Department",
+      "ward": "Prabhag",
+      "status": "Status",
+      "priority": "Priority",
+      "deadline": "Deadline",
+      "overdue": "Overdue",
+      "escalation": "Escalated to",
+      "assignedTo": "Assigned to",
+      "reports": "Citizen reports",
+      "address": "Address",
+      "description": "Description",
+      "resolved": "Resolved on",
+      "rating": "Citizen rating"
+    }
+  },
+  "comm": {
+    "title": "Commissioner's Overview",
+    "subtitle": "Kolhapur Municipal Corporation · all prabhags and departments",
+    "generated": "Report generated {{time}}",
+    "slowWards": "Prabhags with most overdue complaints",
+    "slowDepartments": "Departments with most overdue work",
+    "trend": "Received vs resolved · last {{count}} months",
+    "oldestOverdue": "Oldest overdue complaints",
+    "noOverdue": "Nothing overdue",
+    "overdueCount_one": "{{count}} overdue",
+    "overdueCount_other": "{{count}} overdue",
+    "openCount_one": "{{count}} open",
+    "openCount_other": "{{count}} open"
   }
 }

@@ -58,9 +58,14 @@ export const NAVIGATION: Record<StaffRole, NavItem[]> = {
     { key: 'infraInsights', icon: Sparkles },
     { key: 'cityAnnouncement', icon: Megaphone, path: '/mayor/announcements' },
   ],
+  // Admin = the municipal commissioner's office: city-wide view (same scope as the mayor).
   admin: [
-    { key: 'users', icon: Users, path: '/admin' },
-    { key: 'wards', icon: Map },
+    { key: 'commissionerView', icon: Gauge, path: '/admin', end: true },
+    { key: 'wardHeatmap', icon: Map, path: '/admin/wards' },
+    { key: 'departments', icon: Building, path: '/admin/departments' },
+    { key: 'finalEscalations', icon: AlertTriangle, path: '/admin/escalations' },
+    { key: 'allComplaints', icon: ClipboardList, path: '/admin/complaints' },
+    { key: 'users', icon: Users },
     { key: 'slaSettings', icon: Settings },
   ],
 }

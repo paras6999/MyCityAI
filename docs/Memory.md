@@ -66,6 +66,13 @@
 - Who builds the police system in Phase 9?
 
 ## Log
+### 2026-10-17 — KMC meeting prep: Marathi dashboard, exports, commissioner view, demo reset
+- Branch `dashboard/kmc-demo`. No API changes (only existing endpoints).
+- Dashboard in **English / मराठी**: `i18n/mr.json` (same keys as en.json), language switch in the header and on the login page, remembered in localStorage. Dates use `mr-IN` with 0-9 digits; "Prabhag N" shows as "प्रभाग N" (`wardName()`); locality names stay English.
+- **Excel / PDF**: "Download Excel" on every complaint list (current filters, all pages via `/staff/complaints`, max 5,000 rows) → UTF-8 CSV with BOM, headers and values in the chosen language; cells starting with = + - @ are prefixed with `'` (no formula injection). "Print / PDF" on overviews and lists; sidebar, header and buttons hidden when printing.
+- **Commissioner view** = `admin` role (`/admin`): KPIs, prabhags and departments with most overdue, received vs resolved (last 6 months), oldest overdue complaints, ward map, department ranking; plus wards / departments / final escalations / all complaints pages. Admin account renamed "Municipal Commissioner".
+- **Demo reset**: `python -m app.seed --reset-demo` deletes complaints, timeline, staff notifications, AI suggestions and announcements, unblocks citizens, then adds `--demo` + `--history` again. Refuses when `APP_ENV=production`. Keeps wards, staff, citizens, sensors.
+
 ### 2026-10-16 — Official KMC wards + 4 ward reps per ward (API 0.1.13)
 - Source: State Election Commission "अंतिम प्रभाग रचना" 2025 map (PDF image, no coordinates): 20 prabhags, 81 seats (4 each, ward 20 has 5).
 - Digitised: red boundary lines extracted by colour, regions by seeded watershed from the ward number labels (gaps in the lines no longer merge wards), thin leaks along the double city line removed; map registered to Esri satellite tiles with SIFT + RANSAC homography (median error ~1 px ≈ 5 m; ward 1 follows the Panchganga loop, lines follow Rankala and the railway). Result ±20–40 m → `municipal/backend/app/data/kolhapur_wards.geojson`. Scripts were one-off (not in repo); to redo with better maps, replace the GeoJSON and run `python -m app.seed && python -m app.reassign_wards`.

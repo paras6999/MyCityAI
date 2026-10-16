@@ -9,12 +9,12 @@ import { FullPageSpinner } from './components/FullPageSpinner'
 import { AiSuggestions } from './components/AiSuggestions'
 import { DashboardLayout } from './layouts/DashboardLayout'
 import { AnnouncementsPage } from './pages/AnnouncementsPage'
+import { CommissionerPage } from './pages/CommissionerPage'
 import { ComplaintQueuePage } from './pages/ComplaintQueuePage'
 import { DepartmentsPage } from './pages/DepartmentsPage'
 import { LoginPage } from './pages/LoginPage'
 import { OverviewPage } from './pages/OverviewPage'
 import { PublicStatsPage } from './pages/PublicStatsPage'
-import { RoleHomePage } from './pages/RoleHomePage'
 import { UtilitiesPage } from './pages/UtilitiesPage'
 
 // The detail page pulls in the map library, so it is loaded only when opened.
@@ -155,7 +155,27 @@ export default function App() {
       </Route>
 
       <Route path="/admin" element={<RoleSection role="admin" />}>
-        <Route index element={<RoleHomePage role="admin" />} />
+        <Route index element={<CommissionerPage />} />
+        <Route path="wards" element={<WardsPage base="/admin" />} />
+        <Route path="departments" element={<DepartmentsPage />} />
+        <Route
+          path="escalations"
+          element={
+            <ComplaintQueuePage
+              titleKey="nav.finalEscalations"
+              subtitleKey="queue.escalationsMayor"
+              detailBase="/admin/complaints"
+              fixed={{ ...ESCALATED, escalation_level: 2 }}
+              defaultSort="sla_due_at"
+              wardFilter
+            />
+          }
+        />
+        <Route
+          path="complaints"
+          element={<ComplaintQueuePage titleKey="nav.allComplaints" detailBase="/admin/complaints" wardFilter />}
+        />
+        <Route path="complaints/:id" element={<ComplaintDetailPage backTo="/admin/complaints" />} />
       </Route>
 
       <Route path="*" element={<HomeRedirect />} />

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { StaffRole } from '../api/types'
 import { useAuth } from '../auth/useAuth'
+import { LanguageSwitch } from '../components/LanguageSwitch'
 import { NotificationBell } from '../components/NotificationBell'
 import { useDashboardSocket } from '../hooks/useDashboardSocket'
 import { NAVIGATION } from './navigation'
@@ -16,7 +17,7 @@ export function DashboardLayout({ role }: { role: StaffRole }) {
 
   return (
     <div className="flex min-h-screen">
-      <aside className="flex w-56 shrink-0 flex-col bg-navy px-3 py-5 text-slate-300">
+      <aside className="flex w-56 shrink-0 flex-col bg-navy px-3 py-5 text-slate-300 print:hidden">
         <div className="mb-6 flex items-center gap-2 px-2">
           <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-white">
             <Building2 size={18} />
@@ -61,7 +62,7 @@ export function DashboardLayout({ role }: { role: StaffRole }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-end gap-3 px-6 py-4">
+        <header className="flex items-center justify-end gap-3 px-6 py-4 print:hidden">
           <span
             className="flex items-center gap-1.5 text-xs text-muted"
             title={t(`live.${socketStatus}Hint`)}
@@ -74,6 +75,7 @@ export function DashboardLayout({ role }: { role: StaffRole }) {
             />
             {t(`live.${socketStatus}`)}
           </span>
+          <LanguageSwitch />
           <NotificationBell role={role} />
           <span className="flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-xs shadow-sm">
             <UserCircle size={16} className="text-muted" aria-hidden />
@@ -88,7 +90,7 @@ export function DashboardLayout({ role }: { role: StaffRole }) {
             {t('common.logout')}
           </button>
         </header>
-        <main className="flex-1 px-6 pb-8">
+        <main className="flex-1 px-6 pb-8 print:p-0">
           <Suspense fallback={<LoaderCircle className="mx-auto mt-16 animate-spin text-muted" />}>
             <Outlet />
           </Suspense>

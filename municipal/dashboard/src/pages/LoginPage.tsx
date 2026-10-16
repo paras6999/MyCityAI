@@ -7,6 +7,7 @@ import { ApiError } from '../api/client'
 import { useAuth } from '../auth/useAuth'
 import { homePathFor } from '../auth/roles'
 import { ApiStatus } from '../components/ApiStatus'
+import { LanguageSwitch } from '../components/LanguageSwitch'
 import { FullPageSpinner } from '../components/FullPageSpinner'
 
 export function LoginPage() {
@@ -138,8 +139,9 @@ export function LoginPage() {
             {t('login.publicStats')}
           </Link>
 
-          <div className="mt-8 flex justify-center">
+          <div className="mt-8 flex items-center justify-center gap-4">
             <ApiStatus />
+            <LanguageSwitch />
           </div>
         </div>
       </main>

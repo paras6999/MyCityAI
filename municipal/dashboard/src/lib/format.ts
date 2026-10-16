@@ -1,14 +1,22 @@
+import i18n from '../i18n'
+
 // Date and time helpers. Times are shown in the browser's time zone (Asia/Kolkata for users in India).
 
-const dateTime = new Intl.DateTimeFormat('en-IN', {
-  day: '2-digit',
-  month: 'short',
-  hour: 'numeric',
-  minute: '2-digit',
-})
+const dateTimeFormats = new Map<string, Intl.DateTimeFormat>()
+
+/** Locale for dates in the dashboard language; Marathi keeps 0-9 digits like the rest of the UI. */
+export function dateLocale(): string {
+  return i18n.language === 'mr' ? 'mr-IN-u-nu-latn' : 'en-IN'
+}
 
 export function formatDateTime(iso: string): string {
-  return dateTime.format(new Date(iso))
+  const locale = dateLocale()
+  let format = dateTimeFormats.get(locale)
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' })
+    dateTimeFormats.set(locale, format)
+  }
+  return format.format(new Date(iso))
 }
 
 /** Hours left until the SLA deadline (negative when overdue). */
@@ -68,6 +76,12 @@ export const TONE_HEX: Record<Tone, string> = {
 
 /** "Prabhag 12 · Rajarampuri, Laxmipuri" — ward numbers alone mean little to people. */
 export function wardLabel(ward: { name: string; areas?: string[] | null }): string {
+  const name = wardName(ward.name)
   const areas = ward.areas?.slice(0, 2).join(', ')
-  return areas ? `${ward.name} · ${areas}` : ward.name
+  return areas ? `${name} · ${areas}` : name
+}
+
+/** "Prabhag 12" → "प्रभाग 12" in Marathi (the backend sends English ward names). */
+export function wardName(name: string): string {
+  return i18n.language === 'mr' ? name.replace(/^Prabhag (\d+)$/, 'प्रभाग $1') : name
 }

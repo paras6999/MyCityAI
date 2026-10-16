@@ -4,6 +4,7 @@ Run from municipal/backend:
     python -m app.seed          # official wards + staff accounts (81 ward reps)
     python -m app.seed --demo   # also a demo citizen and sample complaints
     python -m app.seed --history   # ~8 months of closed complaints for the charts / stats
+    python -m app.seed --reset-demo   # wipe complaints/announcements, then --demo --history again
 
 Safe to run more than once (existing rows are left alone).
 All staff accounts get the password from SEED_STAFF_PASSWORD in .env.
@@ -14,14 +15,22 @@ import re
 import sys
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.constants import load_constants
 from app.core.db import SessionLocal
 from app.core.security import hash_secret
-from app.models import Complaint, User, Ward
+from app.models import (
+    AiSuggestion,
+    Announcement,
+    Complaint,
+    StaffNotification,
+    TimelineEvent,
+    User,
+    Ward,
+)
 from app.schemas.complaint import ComplaintUpdate
 from app.services import geo
 from app.services.complaints import create_complaint, update_complaint
@@ -43,7 +52,7 @@ def ward_rep_accounts() -> list[tuple[str, str, str, None, int]]:
 
 # (username, display name, role, department, ward number)
 STAFF = [
-    ("admin", "System Admin", "admin", None, None),
+    ("admin", "Municipal Commissioner", "admin", None, None),
     ("mayor", "Mayor's Office", "mayor", None, None),
     ("officer.water", "Er. S. Kulkarni", "officer", "water", None),
     ("officer.roads", "Er. V. Patil", "officer", "roads", None),
@@ -100,8 +109,10 @@ def seed(db: Session) -> tuple[int, int]:
     added_users = 0
     for username, name, role, department, ward_number in STAFF:
         existing = db.scalar(select(User).where(User.username == username))
-        if existing is not None and OLD_REP_NAME.fullmatch(existing.name or ""):
-            existing.name = name  # "Ward 12 Representative" from the sample wards
+        if existing is not None and (
+            OLD_REP_NAME.fullmatch(existing.name or "") or existing.name == "System Admin"
+        ):
+            existing.name = name  # older sample names ("Ward 12 Representative", "System Admin")
         if existing is None:
             db.add(
                 User(
@@ -228,10 +239,32 @@ def seed_history(db: Session) -> int:
     return HISTORY_SIZE
 
 
+def reset_demo(db: Session) -> int:
+    """Delete every complaint (with its timeline, notifications and AI suggestions) and every
+    announcement, and unblock citizens, so a demo starts from the same clean data each time.
+    Wards, staff, citizens, sensors and readings are kept. Refuses to run in production."""
+    if get_settings().is_production:
+        raise SystemExit("Refusing to reset demo data: APP_ENV is production.")
+    removed = db.scalar(select(func.count(Complaint.id))) or 0
+    db.execute(update(Complaint).values(merged_into_id=None))
+    for model in (StaffNotification, TimelineEvent, AiSuggestion, Complaint, Announcement):
+        db.execute(delete(model))
+    db.execute(
+        update(User)
+        .where(User.role == "citizen")
+        .values(blocked_at=None, blocked_reason=None, language="en")
+    )
+    db.commit()
+    return removed
+
+
 if __name__ == "__main__":
     with SessionLocal() as session:
         wards, users = seed(session)
         print(f"Seed complete: {wards} wards and {users} staff users added.")
+        if "--reset-demo" in sys.argv:
+            print(f"Reset: {reset_demo(session)} complaints removed.")
+            sys.argv += ["--demo", "--history"]
         if "--demo" in sys.argv:
             print(f"Demo data: {seed_demo(session)} complaints added.")
         if "--history" in sys.argv:

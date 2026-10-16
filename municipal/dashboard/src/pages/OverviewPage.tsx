@@ -13,6 +13,7 @@ import {
 } from '../api/summary'
 import { useAuth } from '../auth/useAuth'
 import { AiSuggestions } from '../components/AiSuggestions'
+import { ExportButtons } from '../components/ExportButtons'
 import { CategoryBars } from '../components/summary/CategoryBars'
 import { DepartmentTable } from '../components/summary/DepartmentTable'
 import { EscalationList } from '../components/summary/EscalationList'
@@ -118,9 +119,12 @@ export function OverviewPage({ role }: { role: OverviewRole }) {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold">{t(role === 'officer' ? 'nav.performance' : `home.title.${role}`)}</h1>
-        <p className="mt-1 text-sm text-muted">{scope}</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold">{t(role === 'officer' ? 'nav.performance' : `home.title.${role}`)}</h1>
+          <p className="mt-1 text-sm text-muted">{scope}</p>
+        </div>
+        <ExportButtons excel={false} />
       </div>
 
       {kpis.isError ? (
