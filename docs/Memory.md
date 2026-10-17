@@ -66,6 +66,11 @@
 - Who builds the police system in Phase 9?
 
 ## Log
+### 2026-10-17 — Dataset v1 prep (more classes from Roboflow)
+- `build_dataset.py` now skips duplicate photos across sources (difference hash; md5 without Pillow) — found 14 in civic-v0's sources. Per-folder `aliases.json` overrides for ambiguous class names.
+- `class_aliases.json`: names used by Roboflow garbage / overflow / fallen-tree / flood sets (bins without overflow and flooded cars/people are dropped).
+- Next: team downloads YOLOv8 exports from Roboflow Universe into `ml/vision/data/raw/roboflow/`, then `build_dataset.py --name civic-v1 --zip`, train on Kaggle with `freeze=10`, `mixup`, `copy_paste`.
+
 ### 2026-10-17 — KMC meeting prep: Marathi dashboard, exports, commissioner view, demo reset
 - Branch `dashboard/kmc-demo`. No API changes (only existing endpoints).
 - Dashboard in **English / मराठी**: `i18n/mr.json` (same keys as en.json), language switch in the header and on the login page, remembered in localStorage. Dates use `mr-IN` with 0-9 digits; "Prabhag N" shows as "प्रभाग N" (`wardName()`); locality names stay English.

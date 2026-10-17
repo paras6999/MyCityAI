@@ -65,6 +65,7 @@ python ml/vision/download_public.py                     # free public data → m
 python ml/vision/build_dataset.py --name civic-v0 --zip # merge + rename classes → ml/vision/data/civic-v0.zip
 ```
 - Roboflow exports (format **YOLOv8**): unzip each into `ml/vision/data/raw/roboflow/<name>/`; your own labelled Kolhapur photos into `ml/vision/data/raw/kolhapur/<name>/`. Re-run `build_dataset.py` with a new name (`civic-v1`, …).
+- The same photo in two sources (Roboflow forks) is kept once, in the first source's split, so copies can't leak from train into test. If a dataset uses a class name that means something else elsewhere (e.g. `water`, `0`), put an `aliases.json` in its folder (`{"water": "waterlogging", "0": null}`); it overrides `class_aliases.json` for that folder only.
 - Class names from other datasets are translated with [`class_aliases.json`](../ml/vision/class_aliases.json); unknown names are listed so you can add them. Class ids never change (order of §1), so every version stays compatible with `models.json`.
 - About 12 % of photos without any problem are kept on purpose (clean / repaired roads) so the model learns not to fire on everything.
 - `ml/vision/data/` is git-ignored — share datasets through Google Drive or Roboflow, never GitHub.

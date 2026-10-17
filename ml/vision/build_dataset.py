@@ -10,12 +10,18 @@ Sources (all under ml/vision/data/raw/, git-ignored):
                         translated with class_aliases.json; unknown names are reported
 - kolhapur/<any>/       our own labelled photos, exported from Roboflow the same way
 
+A folder may hold its own aliases.json ({"water": "waterlogging", "0": null}) for class names
+that mean something else elsewhere; it overrides class_aliases.json for that folder only.
+The same photo in two sources (Roboflow forks re-export the same pictures) is kept once, in the
+first source's split, so a copy can never end up in both train and test.
+
 Output: ml/vision/data/<name>/{train,valid,test}/{images,labels} + data.yaml + stats.json
 (and <name>.zip for Google Colab with --zip). Class ids never change (CLASSES below), so
 datasets built later with more classes stay compatible.
 """
 
 import argparse
+import hashlib
 import json
 import random
 import shutil
@@ -63,6 +69,23 @@ def read_names(yaml_path: Path) -> list[str]:
         return [n.strip(" '\"") for n in line.split("[", 1)[1].rsplit("]", 1)[0].split(",")]
 
 
+def photo_key(image: Path) -> str:
+    """Same picture -> same key, even after re-encoding or resizing (difference hash);
+    falls back to the file's bytes when Pillow is not installed."""
+    try:
+        from PIL import Image
+
+        with Image.open(image) as img:
+            small = img.convert("L").resize((9, 8))
+            pixels = list(small.tobytes())
+        bits = [pixels[r * 9 + c] > pixels[r * 9 + c + 1] for r in range(8) for c in range(8)]
+        return "d" + "".join("1" if b else "0" for b in bits)
+    except ImportError:
+        return "m" + hashlib.md5(image.read_bytes()).hexdigest()
+    except OSError:
+        return "m" + hashlib.md5(image.read_bytes()).hexdigest()
+
+
 def find_pairs(root: Path):
     """(split, image, label) for a YOLO tree: <split>/images/** with labels in the mirror folder."""
     for image in root.rglob("*"):
@@ -86,10 +109,17 @@ class Builder:
         self.items: dict[str, list[tuple[Path, list[str], str]]] = {s: [] for s in SPLITS}
         self.unknown: Counter = Counter()
         self.sources: Counter = Counter()
+        self.seen: set[str] = set()
+        self.duplicates: Counter = Counter()
 
     def add_source(self, name: str, root: Path, mapping: dict[int, str | None]) -> None:
         added = 0
         for split, image, label in find_pairs(root):
+            key = photo_key(image)
+            if key in self.seen:
+                self.duplicates[name] += 1
+                continue
+            self.seen.add(key)
             lines = []
             if label.exists():
                 for row in label.read_text(encoding="utf-8").split("\n"):
@@ -103,13 +133,18 @@ class Builder:
             self.items[split].append((image, lines, f"{name}__{image.stem}{image.suffix.lower()}"))
             added += 1
         self.sources[name] = added
-        print(f"  {name}: {added} images")
+        skipped = f" ({self.duplicates[name]} duplicate photos skipped)" if self.duplicates[name] else ""
+        print(f"  {name}: {added} images{skipped}")
 
     def add_yolo_export(self, name: str, root: Path, aliases: dict[str, str | None]) -> None:
         yaml_path = next(root.rglob("data.yaml"), None)
         if yaml_path is None:
             print(f"  skip {name}: no data.yaml")
             return
+        local = root / "aliases.json"
+        if local.exists():
+            extra = json.loads(local.read_text(encoding="utf-8"))
+            aliases = {**aliases, **{k.lower(): v for k, v in extra.items() if not k.startswith("_")}}
         mapping = {}
         for index, class_name in enumerate(read_names(yaml_path)):
             key = str(class_name).strip().lower()
@@ -125,7 +160,12 @@ class Builder:
     def write(self) -> dict:
         if self.out.exists():
             shutil.rmtree(self.out)
-        stats = {"classes": CLASSES, "sources": dict(self.sources), "splits": {}}
+        stats = {
+            "classes": CLASSES,
+            "sources": dict(self.sources),
+            "duplicates_skipped": dict(self.duplicates),
+            "splits": {},
+        }
         for split in SPLITS:
             labelled = [item for item in self.items[split] if item[1]]
             empty = [item for item in self.items[split] if not item[1]]
