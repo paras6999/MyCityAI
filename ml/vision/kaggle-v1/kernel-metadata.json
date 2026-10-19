@@ -1,0 +1,13 @@
+{
+  "id": "agenticaismartcity/mycityai-yolov8s-v1",
+  "title": "MyCityAI YOLOv8s v1",
+  "code_file": "train_kaggle_v1.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": ["agenticaismartcity/mycityai-kolhapur-civic-v1"],
+  "competition_sources": [],
+  "kernel_sources": []
+}
