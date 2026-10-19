@@ -121,6 +121,16 @@ Owners: **P** = Paras (municipal backend + dashboard) · **F** = Friend (citizen
 - [ ] Bug fixes, UI polish, README setup guide
 - [ ] Android APK build (EAS), docker-compose demo, final report & presentation
 
+## Future — Photo fraud protection (after the pilot starts)
+Live-photo rules (API.md §5.6) already block gallery uploads, old photos, wrong GPS and office-made repair proofs when `REQUIRE_LIVE_PHOTOS=true`. Still open: a **live photo of a screen** (laptop/phone showing a fake or AI-made image) taken at the spot, and a **modified app** sending stored images with fake GPS. Officer repair proofs matter most.
+- [ ] Screen-recapture score: moiré / pixel-grid peaks (FFT), visible bezel or glare, very short EXIF focus distance; small classifier trained on our own real vs screen photos (team photographs screens). **Flag, don't reject:** "⚠️ Possible screen photo" badge for staff review
+- [ ] AI-image checks: read C2PA Content Credentials (signed camera photos, "made with AI" marks); AI-image detector as a warning only (not reliable enough to reject)
+- [ ] Device integrity: Google Play Integrity (Android) / App Attest (iOS) so only the real, unmodified app can submit
+- [ ] Stricter repair proof: 2 photos from different angles or a 3-second video, plus the existing same-place match, citizen confirmation and random ward-rep spot checks
+- [ ] Count flagged proofs per officer in the officer accountability table
+
+**Done when:** in a test with the team's own screen photos and AI images, most are flagged while real on-the-spot photos are not, and flagged photos show up on the dashboard.
+
 ---
 
 ## Parallel work map

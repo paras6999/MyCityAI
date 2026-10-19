@@ -31,6 +31,7 @@
 5. Paras: put a Gemini key in `municipal/backend/.env` (`GEMINI_API_KEY`) and try a real photo
 6. Paras: Phase 9 — police system (separate server/DB), MediaMTX live view, alerts, evidence approval, anonymised bridge
 7. ML team: follow docs/ML.md — collect/label data, train `mycityai-yolov8s-v1` on Colab, then swap it into `ml/vision/models.json` (no code change)
+8. Future (Phases.md "Photo fraud protection"): detect live photos of a screen / AI images and add device integrity — the gap found when a laptop photo was used in the demo (dev mode only records live-photo checks; set `REQUIRE_LIVE_PHOTOS=true` for real use)
 
 ## Team
 | Person | GitHub | Owns |
