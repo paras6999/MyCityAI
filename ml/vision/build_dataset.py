@@ -114,7 +114,14 @@ class Builder:
 
     def add_source(self, name: str, root: Path, mapping: dict[int, str | None]) -> None:
         added = 0
-        for split, image, label in find_pairs(root):
+        pairs = list(find_pairs(root))
+        # Some exports put every photo in train; give them their own valid/test (80/10/10,
+        # fixed by file name) so these classes are also measured on photos never trained on.
+        resplit = bool(pairs) and all(split == "train" for split, _, _ in pairs)
+        for split, image, label in pairs:
+            if resplit:
+                bucket = int(hashlib.md5(image.name.encode()).hexdigest(), 16) % 10
+                split = "test" if bucket == 0 else "valid" if bucket == 1 else "train"
             key = photo_key(image)
             if key in self.seen:
                 self.duplicates[name] += 1
@@ -134,6 +141,7 @@ class Builder:
             added += 1
         self.sources[name] = added
         skipped = f" ({self.duplicates[name]} duplicate photos skipped)" if self.duplicates[name] else ""
+        skipped += " (train only: split 80/10/10)" if resplit else ""
         print(f"  {name}: {added} images{skipped}")
 
     def add_yolo_export(self, name: str, root: Path, aliases: dict[str, str | None]) -> None:
