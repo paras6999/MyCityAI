@@ -27,8 +27,8 @@ Notebooks and scripts for the AI models. **No datasets or weights in git** — s
 |---|---|---|---|
 | Pothole placeholder (peterhdd, Apache-2.0) — **retired 2026-10-15** | HF best.pt | https://huggingface.co/peterhdd/pothole-detection-yolov8 | pothole mAP@0.5 0.293 on civic-v0 test; false positive on hills |
 | YOLOv8n COCO (animals only) | v8.3.0 | https://github.com/ultralytics/assets/releases | COCO |
-| **mycityai-yolov8s-v0** (ours, **in use**) | v0 · sha256 `589689368f1d…bc3db` | *(add team Drive link)* — never commit `.pt` | mAP@0.5 **0.432** (pothole 0.345, road_crack 0.520) |
-| mycityai-yolov8s-v1 (ours, all 11 classes) | — | *(when trained)* | *(fill in)* |
+| mycityai-yolov8s-v0 (ours, replaced by v1 on 2026-10-21) | v0 · sha256 `589689368f1d…bc3db` | *(add team Drive link)* — never commit `.pt` | mAP@0.5 **0.432** (pothole 0.345, road_crack 0.520) |
+| **mycityai-yolov8s-v1** (ours, **in use**, 10 classes) | v1 · sha256 `1513053cfedb…ec549cd` | Kaggle notebook `agenticaismartcity/mycityai-yolov8s-v1` output | civic-v1 test mAP@0.5 **0.491**; on civic-v0 test 0.467 (v0 0.423) |
 
 ### v0 results (civic-v0 test split, 507 photos, never seen in training)
 Trained on Kaggle (Tesla T4), YOLOv8s from COCO weights, 640 px, `ml/vision/train_kaggle.ipynb`.
@@ -61,6 +61,21 @@ Caveat: part of the pothole test set comes from the same source as our training 
 | test (never seen) | 0.423 | 0.597 | 0.372 | 0.338 | 0.508 |
 
 **v0 overfits**: near-perfect on training photos, ~0.42 on new ones. Worst for potholes (only 325 training boxes, 11 M-parameter model). Validation and test agree, so ~0.42 is a reliable estimate of real-world performance. Usable as a first version (beats the placeholder; the backend only trusts detections ≥ 0.5), not as the final model.
+
+### v1 results (2026-10-21)
+Trained on Kaggle (T4) with `ml/vision/train_kaggle_v1.py` on **civic-v1** (9,804 train / 1,773 valid / 1,181 test photos, 1,262 duplicate photos removed across sources; Qassim open-manhole set left out — synthetic pasted cut-outs). YOLOv8s, 640 px, `freeze=10`, `mixup=0.1`, `scale=0.5`, early stop: 95 epochs, best epoch 70.
+
+**civic-v1 test (1,181 unseen photos), mAP@0.5 = 0.491** (P 0.629, R 0.461):
+water_leak 0.807 · fallen_tree 0.728 · overflowing_bin 0.664 · construction_debris 0.645 · garbage_pile 0.565 · pothole 0.541 · road_crack 0.501 · waterlogging 0.332 · open_manhole 0.111 (1 test box) · drain_overflow 0.019 (1 test box). No data for broken_streetlight.
+
+**Like-for-like with v0 — same civic-v0 photos (CPU, `ultralytics val`):**
+
+| Model | test mAP@0.5 | pothole | road_crack | train mAP@0.5 | train − test gap |
+|---|---|---|---|---|---|
+| v0 | 0.423 | 0.338 | 0.508 | 0.961 | 0.54 |
+| **v1** | **0.467** | **0.432** | 0.503 | 0.773 | **0.31** |
+
+v1 is better on unseen photos and overfits much less. Weak: waterlogging; open_manhole and drain_overflow have too few test boxes to judge — need Kolhapur photos.
 
 **Next (v1, planned in Phases.md):**
 1. More data — above all 1,000–2,000+ pothole boxes from Indian roads (Roboflow + our Kolhapur photos) — and the 9 missing classes. Biggest fix.
