@@ -8,6 +8,9 @@ from tests.conftest import DEV_OTP, SEED_PASSWORD, auth_header
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 RAJARAMPURI = {"lat": "16.6967", "lng": "74.2275"}  # inside ward 12 (official 2025 boundaries)
+# ~100 m from RAJARAMPURI, still ward 12: a different spot, so pothole and road_damage reports
+# there are not merged as the same problem (duplicates.RELATED)
+RAJARAMPURI_2 = {"lat": "16.6976", "lng": "74.2275"}
 
 
 @pytest.fixture(autouse=True)

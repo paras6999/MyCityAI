@@ -161,6 +161,32 @@ def test_reported_again_near_a_rejection_flags_it(client):
     assert detail["rejected_by"]["name"]
 
 
+def test_overturned_rereport_is_merged_into_the_reopened_complaint(client):
+    first = submit(client, citizen_token(client), category="pothole")
+    reject(client, first["id"])
+    second = submit(client, citizen_token(client, "+919822222222"), category="pothole")
+    assert second["status"] == "new"  # a rejected complaint cannot take duplicates
+
+    out = decide(client, first["id"], "overturned").json()
+    assert out["status"] == "reopened"
+    assert out["duplicate_count"] == 1
+    roads = staff(client, "officer.roads")
+    again = client.get(f"/api/v1/staff/complaints/{second['id']}", headers=roads).json()
+    assert again["status"] == "merged"
+    assert again["merged_into_id"] == first["id"]
+
+
+def test_upheld_rereport_stays_separate(client):
+    first = submit(client, citizen_token(client), category="pothole")
+    reject(client, first["id"])
+    second = submit(client, citizen_token(client, "+919822222222"), category="pothole")
+
+    decide(client, first["id"], "upheld")
+    roads = staff(client, "officer.roads")
+    again = client.get(f"/api/v1/staff/complaints/{second['id']}", headers=roads).json()
+    assert again["status"] == "new"
+
+
 # --- citizens: limit, trust, block ---------------------------------------------
 
 

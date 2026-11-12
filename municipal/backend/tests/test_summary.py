@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.models import Complaint
 from tests.conftest import auth_header
-from tests.test_complaints import citizen_token, staff_token, submit
+from tests.test_complaints import RAJARAMPURI_2, citizen_token, staff_token, submit
 
 MAHADWAR = {"lat": "16.6979", "lng": "74.2215"}  # ward 7 (Mangalwar Peth)
 
@@ -26,7 +26,7 @@ def make_city(client, db):
     """Ward 12: 2 roads (1 closed in 10 h, rated 4) + 1 water; ward 7: 1 roads, overdue."""
     citizen = citizen_token(client)
     a = submit(client, citizen, category="pothole")
-    submit(client, citizen, category="road_damage", description="broken road")
+    submit(client, citizen, category="road_damage", description="broken road", **RAJARAMPURI_2)
     submit(client, citizen, category="no_water_supply", description="no water")
     far = submit(client, citizen, category="pothole", description="pothole", **MAHADWAR)
     resolve(db, a["id"], hours=10, rating=4)

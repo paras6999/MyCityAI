@@ -193,6 +193,14 @@ def test_not_merged_when_far_or_different(client, second_fields):
     assert second["status"] == "new"
 
 
+def test_related_category_at_the_same_spot_is_merged(client):
+    first = submit(client, citizen_token(client, "+919811111111"), category="road_damage", **NEAR_A)
+    second = submit(client, citizen_token(client, "+919822222222"), category="pothole", **NEAR_B)
+
+    assert second["status"] == "merged"
+    assert second["merged_into_id"] == first["id"]
+
+
 def test_different_text_is_not_merged(client, monkeypatch):
     vectors = iter([[1.0, 0.0], [0.0, 1.0]])
     monkeypatch.setattr("app.agents.embeddings.embed", lambda text: next(vectors))

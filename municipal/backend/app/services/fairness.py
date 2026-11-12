@@ -13,13 +13,13 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.agents.duplicates import distance_m
+from app.agents.duplicates import CLOSED, distance_m, related_categories
 from app.core.config import get_settings
 from app.core.constants import limit
 from app.core.errors import APIError
 from app.models import Complaint, TimelineEvent, User
 from app.services import notifications
-from app.services.complaints import _aware, _transition, add_event, mark_rep_handled
+from app.services.complaints import _aware, _transition, add_event, mark_rep_handled, merge_into
 
 TRUST_WINDOW_DAYS = 90
 TRUST_START = 70  # a new citizen
@@ -89,7 +89,7 @@ def check_rereports(db: Session, new: Complaint) -> list[Complaint]:
         select(Complaint).where(
             Complaint.id != new.id,
             Complaint.status == "rejected",
-            Complaint.category == new.category,
+            Complaint.category.in_(related_categories(new.category)),
             Complaint.rejected_at >= since,
         )
     )
@@ -100,6 +100,16 @@ def check_rereports(db: Session, new: Complaint) -> list[Complaint]:
         request_review(db, old, "re_reported", related_code=new.code)
         flagged.append(old)
     return flagged
+
+
+def _merge_rereport(db: Session, original: Complaint, review: dict) -> None:
+    """The re-report that triggered this review describes the same problem: now that the
+    original is open again, file the re-report under it instead of keeping two complaints."""
+    if review.get("reason") != "re_reported" or not review.get("related_code"):
+        return
+    rereport = db.scalar(select(Complaint).where(Complaint.code == review["related_code"]))
+    if rereport is not None and rereport.id != original.id and rereport.status not in CLOSED:
+        merge_into(db, rereport, original)
 
 
 # --- appeal & decision ---------------------------------------------------------------
@@ -149,6 +159,7 @@ def decide(db: Session, complaint: Complaint, actor: User, decision: str, note: 
         complaint.sla_breached_at = None
         if is_appeal:
             add_event(db, complaint, "review_decided", actor, note=f"Appeal accepted: {note}")
+        _merge_rereport(db, complaint, review)
     elif is_appeal:
         _transition(db, complaint, actor, "rejected", None)
         add_event(db, complaint, "review_decided", actor, note=f"Appeal rejected: {note}")

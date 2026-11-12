@@ -11,9 +11,28 @@ from app.core.constants import limit
 from app.models import Complaint
 
 LOOKBACK_DAYS = 30
-TEXT_SIMILARITY_THRESHOLD = 0.6
+# Same spot + same (or related) category is strong evidence already; the text check only
+# keeps clearly different descriptions apart. Short reports ("garbage" vs "Garbage dumped on
+# roadside" = 0.55, "Road damage" vs "Large pothole" = 0.37) must still match.
+TEXT_SIMILARITY_THRESHOLD = 0.3
 # Complaints in these states can no longer absorb new reports.
 CLOSED = ("merged", "resolved", "closed", "rejected")
+# Categories citizens (and the AI) mix up for one problem at one spot. Same department only,
+# so a merge never moves work to another department.
+RELATED = [
+    {"pothole", "road_damage"},
+    {"garbage", "illegal_dumping"},
+    {"water_leakage", "pipeline_burst"},
+    {"drainage_overflow", "waterlogging"},
+]
+
+
+def related_categories(category: str) -> list[str]:
+    """The category plus the ones that count as the same problem for duplicates."""
+    for group in RELATED:
+        if category in group:
+            return sorted(group)
+    return [category]
 
 
 @dataclass
@@ -40,13 +59,14 @@ def cosine(a: list[float], b: list[float]) -> float:
 def nearby_open_complaints(
     db: Session, category: str, lat: float, lng: float, exclude_id: int | None = None
 ) -> list[Candidate]:
-    """Open complaints of the same category within the duplicate radius, nearest first."""
+    """Open complaints of the same (or a related) category within the duplicate radius,
+    nearest first."""
     radius = limit("duplicate_radius_m")
     # Cheap bounding box first (1 degree latitude ≈ 111 km), exact distance after.
     dlat = radius / 111_000
     dlng = radius / (111_000 * max(0.1, math.cos(math.radians(lat))))
     stmt = select(Complaint).where(
-        Complaint.category == category,
+        Complaint.category.in_(related_categories(category)),
         Complaint.status.not_in(CLOSED),
         Complaint.created_at >= datetime.now(UTC) - timedelta(days=LOOKBACK_DAYS),
         Complaint.lat.between(lat - dlat, lat + dlat),

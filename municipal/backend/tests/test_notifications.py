@@ -5,7 +5,7 @@ import pytest
 from app.models import Complaint
 from app.services import scheduler
 from tests.conftest import auth_header
-from tests.test_complaints import citizen_token, staff_token, submit
+from tests.test_complaints import RAJARAMPURI_2, citizen_token, staff_token, submit
 
 
 @pytest.fixture(autouse=True)
@@ -56,7 +56,9 @@ def test_reminder_reaches_the_department_bell(client):
 
 def test_reminded_badge_and_filter_until_the_officer_acts(client):
     reminded = submit(client, citizen_token(client), category="pothole")
-    other = submit(client, citizen_token(client, "+919822222222"), category="road_damage")
+    other = submit(
+        client, citizen_token(client, "+919822222222"), category="road_damage", **RAJARAMPURI_2
+    )
     remind(client, reminded["id"])
     roads = auth_header(staff_token(client, "officer.roads"))
 
@@ -123,7 +125,9 @@ def test_missed_deadline_to_mayor_notifies_mayor(client, db, monkeypatch):
 
 def test_opening_the_complaint_or_read_all_marks_read(client):
     first = submit(client, citizen_token(client), category="pothole")
-    second = submit(client, citizen_token(client, "+919822222222"), category="road_damage")
+    second = submit(
+        client, citizen_token(client, "+919822222222"), category="road_damage", **RAJARAMPURI_2
+    )
     remind(client, first["id"])
     remind(client, second["id"])
     roads = auth_header(staff_token(client, "officer.roads"))
