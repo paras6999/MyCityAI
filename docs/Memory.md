@@ -67,6 +67,14 @@
 - Who builds the police system in Phase 9?
 
 ## Log
+### 2026-11-13 — Phase 9 started: municipal side of the police bridge
+- Branch `backend/phase9-bridge`. `police/` is owned by Paras (Rules.md).
+- `POST /bridge/events` and `/bridge/stats` (API.md §11) in `routes/bridge.py` + `services/bridge.py`; tables `bridge_events`, `bridge_stats` (migration 0013, **not applied to the dev DB yet**: `alembic upgrade head`). Secret: `BRIDGE_API_KEY` (dev default `dev-bridge-key`).
+- Caller check: `X-Bridge-Key`, `X-Bridge-Signature: sha256=<HMAC-SHA256 of the raw body>`, `X-Bridge-Timestamp` = **Unix seconds**, within 5 min; any failure → `401 INVALID_BRIDGE_SIGNATURE`. Signature is checked before the body is parsed; unknown fields → 400.
+- `road_closure` → emergency announcement (EN / Marathi / Hindi templates, no Gemini) for `affected_ward_ids`, else the ward of the location, else city-wide; `road_reopened` ends it (`details.related_event_id`, else nearest active closure within 300 m); `infra_issue` → complaint `source: "police_bridge"` (`broken_signal` → `streetlight`, electricity). Same `event_id` again → 200, nothing changes.
+- Not in API.md yet (needs an explicit OK): timestamp format, the 401 code, `details.related_event_id` (already in the JSON schema).
+- Next: `/insights/*` endpoints + dashboard page from `bridge_stats`, then `police/backend` skeleton (:9000, own DB) with the bridge client.
+
 ### 2026-10-17 — Dataset v1 prep (more classes from Roboflow)
 - `build_dataset.py` now skips duplicate photos across sources (difference hash; md5 without Pillow) — found 14 in civic-v0's sources. Per-folder `aliases.json` overrides for ambiguous class names.
 - `class_aliases.json`: names used by Roboflow garbage / overflow / fallen-tree / flood sets (bins without overflow and flooded cars/people are dropped).

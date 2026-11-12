@@ -69,6 +69,11 @@ class Settings(BaseSettings):
     # LSTM demand forecast (needs PyTorch + model from ml/forecasting); else seasonal forecast
     forecast_lstm_enabled: bool = True
 
+    # Police bridge (API.md §11): shared secret for X-Bridge-Key and the HMAC signature.
+    # Must be the same as BRIDGE_API_KEY in the police backend; change it in production.
+    bridge_api_key: str = "dev-bridge-key"
+    bridge_max_skew_seconds: int = 300  # X-Bridge-Timestamp must be this close to now
+
     # Fairness & abuse protection (API.md §6.13)
     daily_complaint_limit: int = 10  # complaints per citizen per 24 h
     appeal_days: int = 7  # citizen may appeal a rejection within this many days

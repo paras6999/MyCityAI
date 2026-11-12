@@ -12,6 +12,7 @@ from app.core.errors import register_error_handlers
 from app.routes import (
     announcements,
     auth,
+    bridge,
     citizen,
     complaints_staff,
     health,
@@ -69,6 +70,7 @@ def create_app() -> FastAPI:
         stats,
         utilities,
         notifications,
+        bridge,
     ):
         app.include_router(module.router, prefix=API_PREFIX)
     app.include_router(ws.router)  # WS /ws/dashboard (no /api/v1 prefix, see API.md §10.1)

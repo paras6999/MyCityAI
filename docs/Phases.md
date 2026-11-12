@@ -100,7 +100,7 @@ Owners: **P** = Paras (municipal backend + dashboard) · **F** = Friend (citizen
 - [ ] YOLO video analytics with RAM buffer → text alerts → WebSocket
 - [ ] Evidence request → supervisor approval → encrypted clip, 30-day expiry, audit log
 - [ ] Anonymizer + bridge client (HMAC) → municipal `/bridge/events`, `/bridge/stats`
-- [ ] P: municipal `/bridge/*` endpoints, road_closure → emergency announcement, infra_issue → complaint
+- [x] P: municipal `/bridge/*` endpoints, road_closure → emergency announcement, infra_issue → complaint
 - [ ] P: Infrastructure insights page (hotspots, recommendations, work order)
 
 **Done when:** accident on recorded video → police alert → road closure announcement reaches citizen app.

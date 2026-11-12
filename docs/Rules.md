@@ -11,7 +11,7 @@ These rules apply to **every human and every AI coding assistant** (Claude, Copi
 | `citizen-app/` | Friend | Only the owner edits. |
 | `municipal/dashboard/` | Paras | Only the owner edits. |
 | `municipal/backend/` | Paras | Friend may edit `app/routes/citizen.py` and `app/schemas/citizen.py` via PR. |
-| `police/` | TBD | Not started until Phase 9. |
+| `police/` | Paras | Only the owner edits. Phase 9. |
 | `shared/`, `docs/API.md` | Both | PR approved by **both** owners. |
 
 - An AI assistant working for one person must **only change files in that person's folders**. If a change elsewhere is needed, stop and describe it (e.g. "backend needs endpoint X") instead of editing.
