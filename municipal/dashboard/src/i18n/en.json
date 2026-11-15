@@ -593,5 +593,38 @@
     "overdueCount_other": "{{count}} overdue",
     "openCount_one": "{{count}} open",
     "openCount_other": "{{count}} open"
+  },
+  "insights": {
+    "subtitle": "Where accidents and traffic jams happen, and what to improve there.",
+    "privacy": "Built from anonymous monthly counts from the police control room. No video, photos, faces or number plates ever reach MyCity.",
+    "hotspots": "Accident hotspots",
+    "hotspotsHint_one": "Accidents in the last month with data. Bigger circle = more accidents.",
+    "hotspotsHint_other": "Accidents in the last {{count}} months with data. Bigger circle = more accidents.",
+    "accidents_one": "{{count}} accident",
+    "accidents_other": "{{count}} accidents",
+    "peak": "most between {{hours}} h",
+    "recommendations": "What to improve",
+    "recommendationsHint": "Places with 5 or more accidents. A work order goes to the department's queue.",
+    "noRecommendations": "No place has enough accidents to need action.",
+    "congestion": "Slowest roads",
+    "congestionHint": "Latest month, slowest first.",
+    "noData": "No statistics from the police system yet.",
+    "actioned": "Work order created",
+    "viewWorkOrder": "Open the work order",
+    "failed": "Could not create the work order",
+    "action": {
+      "street lighting": "Street lighting",
+      "speed breaker": "Speed breaker",
+      "zebra crossing": "Zebra crossing",
+      "warning signs": "Warning signs"
+    },
+    "col": {
+      "place": "Place",
+      "accidents": "Accidents",
+      "peak": "Peak hours",
+      "road": "Road",
+      "busy": "Busy hours",
+      "speed": "Avg. speed"
+    }
   }
 }

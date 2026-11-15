@@ -21,6 +21,9 @@ import { UtilitiesPage } from './pages/UtilitiesPage'
 const ComplaintDetailPage = lazy(() =>
   import('./pages/ComplaintDetailPage').then((m) => ({ default: m.ComplaintDetailPage })),
 )
+const InsightsPage = lazy(() =>
+  import('./pages/InsightsPage').then((m) => ({ default: m.InsightsPage })),
+)
 const WardsPage = lazy(() => import('./pages/WardsPage').then((m) => ({ default: m.WardsPage })))
 
 // Escalation inbox: open complaints above officer level (the mayor's list: level 2 only).
@@ -110,6 +113,7 @@ export default function App() {
           element={<ComplaintQueuePage titleKey="nav.allComplaints" detailBase="/ward/complaints" />}
         />
         <Route path="complaints/:id" element={<ComplaintDetailPage backTo="/ward/complaints" />} />
+        <Route path="insights" element={<InsightsPage base="/ward" />} />
         <Route path="announcements" element={<AnnouncementsPage />} />
       </Route>
 
@@ -151,6 +155,7 @@ export default function App() {
           }
         />
         <Route path="complaints/:id" element={<ComplaintDetailPage backTo="/mayor/complaints" />} />
+        <Route path="insights" element={<InsightsPage base="/mayor" />} />
         <Route path="announcements" element={<AnnouncementsPage />} />
       </Route>
 
@@ -176,6 +181,7 @@ export default function App() {
           element={<ComplaintQueuePage titleKey="nav.allComplaints" detailBase="/admin/complaints" wardFilter />}
         />
         <Route path="complaints/:id" element={<ComplaintDetailPage backTo="/admin/complaints" />} />
+        <Route path="insights" element={<InsightsPage base="/admin" />} />
       </Route>
 
       <Route path="*" element={<HomeRedirect />} />

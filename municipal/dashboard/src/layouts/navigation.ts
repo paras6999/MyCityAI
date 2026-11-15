@@ -45,7 +45,7 @@ export const NAVIGATION: Record<StaffRole, NavItem[]> = {
     { key: 'allComplaints', icon: ClipboardList, path: '/ward/complaints' },
     { key: 'utilities', icon: Activity, path: '/ward/utilities' },
     { key: 'postAnnouncement', icon: Megaphone, path: '/ward/announcements' },
-    { key: 'infraInsights', icon: Sparkles },
+    { key: 'infraInsights', icon: Sparkles, path: '/ward/insights' },
   ],
   mayor: [
     { key: 'cityOverview', icon: Gauge, path: '/mayor', end: true },
@@ -55,7 +55,7 @@ export const NAVIGATION: Record<StaffRole, NavItem[]> = {
     { key: 'finalEscalations', icon: AlertTriangle, path: '/mayor/escalations' },
     { key: 'reviews', icon: Scale, path: '/mayor/reviews' },
     { key: 'allComplaints', icon: ClipboardList, path: '/mayor/complaints' },
-    { key: 'infraInsights', icon: Sparkles },
+    { key: 'infraInsights', icon: Sparkles, path: '/mayor/insights' },
     { key: 'cityAnnouncement', icon: Megaphone, path: '/mayor/announcements' },
   ],
   // Admin = the municipal commissioner's office: city-wide view (same scope as the mayor).
@@ -65,6 +65,7 @@ export const NAVIGATION: Record<StaffRole, NavItem[]> = {
     { key: 'departments', icon: Building, path: '/admin/departments' },
     { key: 'finalEscalations', icon: AlertTriangle, path: '/admin/escalations' },
     { key: 'allComplaints', icon: ClipboardList, path: '/admin/complaints' },
+    { key: 'infraInsights', icon: Sparkles, path: '/admin/insights' },
     { key: 'users', icon: Users },
     { key: 'slaSettings', icon: Settings },
   ],
