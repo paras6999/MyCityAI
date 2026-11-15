@@ -13,6 +13,7 @@ from app.routes.announcements import _published
 from app.schemas.bridge import BridgeEventIn, BridgeStatsIn, EventAccepted, StatsAccepted
 from app.services import bridge as service
 from app.services import complaints as complaint_service
+from app.services import insights
 from app.services.realtime import hub
 
 router = APIRouter(prefix="/bridge", tags=["bridge"])
@@ -81,5 +82,6 @@ async def receive_stats(
         request, BridgeStatsIn, x_bridge_key, x_bridge_signature, x_bridge_timestamp
     )
     service.store_stats(db, stats)
+    insights.refresh_recommendations(db)
     db.commit()
     return StatsAccepted()

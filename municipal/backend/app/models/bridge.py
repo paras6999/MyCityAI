@@ -38,3 +38,21 @@ class BridgeStats(Base):
     accident_hotspots: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     congestion: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class InsightRecommendation(Base):
+    """What to improve at an accident hotspot (API.md §9), derived from bridge statistics."""
+
+    __tablename__ = "insight_recommendations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    location_id: Mapped[str] = mapped_column(String(64), unique=True)
+    title: Mapped[str] = mapped_column(String(200))
+    reason: Mapped[str] = mapped_column(String(300))
+    actions: Mapped[list[str]] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(20), default="open")  # open | actioned
+    # Work order created from it, and the month that happened (for before / after counts)
+    complaint_id: Mapped[int | None] = mapped_column(ForeignKey("complaints.id"))
+    actioned_period: Mapped[str | None] = mapped_column(String(7))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

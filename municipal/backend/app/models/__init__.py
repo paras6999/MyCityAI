@@ -1,7 +1,7 @@
 # Import every model here so Alembic autogenerate sees all tables.
 from app.models.announcement import Announcement
 from app.models.base import Base
-from app.models.bridge import BridgeEvent, BridgeStats
+from app.models.bridge import BridgeEvent, BridgeStats, InsightRecommendation
 from app.models.complaint import Complaint, TimelineEvent
 from app.models.device_token import DeviceToken
 from app.models.notification import StaffNotification
@@ -18,6 +18,7 @@ __all__ = [
     "BridgeStats",
     "Complaint",
     "DeviceToken",
+    "InsightRecommendation",
     "OtpCode",
     "Sensor",
     "SensorReading",
