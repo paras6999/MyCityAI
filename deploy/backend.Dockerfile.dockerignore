@@ -1,0 +1,13 @@
+**
+!shared/constants.json
+!ml/vision/models.json
+!ml/forecasting/models.json
+!municipal/backend/**
+municipal/backend/.env
+municipal/backend/.env.*
+municipal/backend/media
+municipal/backend/**/__pycache__
+municipal/backend/.pytest_cache
+municipal/backend/.ruff_cache
+municipal/backend/.venv
+municipal/backend/venv

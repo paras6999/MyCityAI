@@ -1,0 +1,10 @@
+**
+!shared/constants.json
+!deploy/Caddyfile
+!municipal/dashboard/**
+!citizen-app/**
+**/node_modules
+**/dist
+**/.expo
+**/.env
+**/.env.*

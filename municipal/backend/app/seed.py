@@ -5,6 +5,8 @@ Run from municipal/backend:
     python -m app.seed --demo   # also a demo citizen and sample complaints
     python -m app.seed --history   # ~8 months of closed complaints for the charts / stats
     python -m app.seed --reset-demo   # wipe complaints/announcements, then --demo --history again
+    python -m app.seed --reset-staff-passwords   # every staff login gets SEED_STAFF_PASSWORD
+                                                 # (after copying a database to a new server)
 
 Safe to run more than once (existing rows are left alone).
 All staff accounts get the password from SEED_STAFF_PASSWORD in .env.
@@ -239,6 +241,17 @@ def seed_history(db: Session) -> int:
     return HISTORY_SIZE
 
 
+def reset_staff_passwords(db: Session) -> int:
+    """Give every staff account the password from SEED_STAFF_PASSWORD (citizens use OTP)."""
+    result = db.execute(
+        update(User)
+        .where(User.role != "citizen")
+        .values(password_hash=hash_secret(get_settings().seed_staff_password))
+    )
+    db.commit()
+    return result.rowcount
+
+
 def reset_demo(db: Session) -> int:
     """Delete every complaint (with its timeline, notifications and AI suggestions) and every
     announcement, and unblock citizens, so a demo starts from the same clean data each time.
@@ -262,6 +275,8 @@ if __name__ == "__main__":
     with SessionLocal() as session:
         wards, users = seed(session)
         print(f"Seed complete: {wards} wards and {users} staff users added.")
+        if "--reset-staff-passwords" in sys.argv:
+            print(f"Passwords reset for {reset_staff_passwords(session)} staff users.")
         if "--reset-demo" in sys.argv:
             print(f"Reset: {reset_demo(session)} complaints removed.")
             sys.argv += ["--demo", "--history"]

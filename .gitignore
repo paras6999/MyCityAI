@@ -74,3 +74,6 @@ ml/**/*.csv
 # ML datasets (photos/labels) and training runs: never commit, share via Drive / Roboflow
 ml/vision/data/
 ml/vision/runs/
+
+# --- Deployment packages (deploy/pack.ps1) ---
+deploy/out/

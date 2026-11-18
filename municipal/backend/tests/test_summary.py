@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 from app.models import Complaint
-from tests.conftest import auth_header
+from tests.conftest import SEED_PASSWORD, auth_header
 from tests.test_complaints import RAJARAMPURI_2, citizen_token, staff_token, submit
 
 MAHADWAR = {"lat": "16.6979", "lng": "74.2215"}  # ward 7 (Mangalwar Peth)
@@ -145,3 +145,19 @@ def test_reset_demo_starts_clean(client, db):
     db.refresh(blocked)
     assert blocked.blocked_at is None
     assert seed_demo(db) == len(DEMO_COMPLAINTS)  # demo data can be added again
+
+
+def test_reset_staff_passwords(client, db):
+    from app.core.security import hash_secret
+    from app.models import User
+    from app.seed import reset_staff_passwords
+
+    mayor = db.query(User).filter(User.username == "mayor").one()
+    mayor.password_hash = hash_secret("old-local-password")
+    db.commit()
+    login = {"username": "mayor", "password": SEED_PASSWORD}
+    assert client.post("/api/v1/auth/login", json=login).status_code == 401
+
+    staff = db.query(User).filter(User.role != "citizen").count()
+    assert reset_staff_passwords(db) == staff
+    assert client.post("/api/v1/auth/login", json=login).status_code == 200

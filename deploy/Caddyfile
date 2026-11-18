@@ -1,0 +1,30 @@
+# PUBLIC_HOST comes from deploy/.env, e.g. 34-93-12-7.sslip.io (sslip.io turns the name into the
+# VM's IP address, so no domain has to be bought). Caddy gets the HTTPS certificates by itself.
+(backend) {
+	@backend path /api/* /ws/* /media/*
+	handle @backend {
+		reverse_proxy backend:8000
+	}
+}
+
+# Municipal dashboard (staff) + API
+{$PUBLIC_HOST} {
+	encode zstd gzip
+	import backend
+	handle {
+		root * /srv/dashboard
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# Citizen app in the browser (for anyone without the Android app)
+app.{$PUBLIC_HOST} {
+	encode zstd gzip
+	import backend
+	handle {
+		root * /srv/citizen
+		try_files {path} /index.html
+		file_server
+	}
+}

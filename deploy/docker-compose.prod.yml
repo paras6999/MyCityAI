@@ -1,0 +1,61 @@
+# Production / demo deployment on one VM (docs/Deploy.md). From the repo root:
+#   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mycity
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_DB: mycity_municipal
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mycity -d mycity_municipal"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # no "ports": the database is reachable only from the backend container
+
+  backend:
+    build:
+      context: ..
+      dockerfile: deploy/backend.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://mycity:${POSTGRES_PASSWORD}@db:5432/mycity_municipal
+      CORS_ORIGINS: https://${PUBLIC_HOST},https://app.${PUBLIC_HOST}
+      MEDIA_DIR: /data/media
+    volumes:
+      - media:/data/media
+      - model-cache:/root/.cache   # sentence-transformers model, downloaded on first use
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+      args:
+        PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST in deploy/.env}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data   # HTTPS certificates
+      - caddy-config:/config
+
+volumes:
+  pgdata:
+  media:
+  model-cache:
+  caddy-data:
+  caddy-config:
