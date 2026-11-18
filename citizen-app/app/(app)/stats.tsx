@@ -19,7 +19,7 @@ export default function CityStatsScreen() {
   const data = stats.data
 
   return (
-    <Screen refreshing={false} onRefresh={stats.reload}>
+    <Screen refreshing={stats.loading && !!stats.data} onRefresh={stats.reload}>
       <ScreenHeader title={t('stats.title')} />
       {stats.loading && !data ? <StatsSkeleton />
         : stats.error && !data ? <ErrorState message={errorMessage(stats.error, t)} onRetry={stats.reload} />

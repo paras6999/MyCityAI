@@ -14,7 +14,7 @@ export default function AnnouncementsScreen() {
   const { t } = useI18n()
   const list = useQuery(() => announcementsApi.list().then((r) => r.items))
   return (
-    <Screen refreshing={false} onRefresh={list.reload}>
+    <Screen refreshing={list.loading && !!list.data} onRefresh={list.reload}>
       <Text variant="h1" accessibilityRole="header">{t('home.updates')}</Text>
       {list.loading && !list.data ? <ListSkeleton count={3} />
         : list.error && !list.data ? <ErrorState message={errorMessage(list.error, t)} onRetry={list.reload} />

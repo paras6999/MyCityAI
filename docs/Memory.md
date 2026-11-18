@@ -67,6 +67,11 @@
 - Who builds the police system in Phase 9?
 
 ## Log
+### 2026-11-19 — Phase 3 citizen app finished (branch `app/phase3-polish`)
+- Push: token registered after login / from Notifications tab; tapping a notification opens the complaint or announcements — now also when the app was closed (`getLastNotificationResponse`).
+- Pull-to-refresh spinner now shows on Announcements and Stats too; every screen has loading / empty / error states.
+- Edited with the user's OK (citizen-app is the friend's folder).
+
 ### 2026-11-13 — Phase 9 started: municipal side of the police bridge
 - Branch `backend/phase9-bridge`. `police/` is owned by Paras (Rules.md).
 - `POST /bridge/events` and `/bridge/stats` (API.md §11) in `routes/bridge.py` + `services/bridge.py`; tables `bridge_events`, `bridge_stats` (migration 0013, **not applied to the dev DB yet**: `alembic upgrade head`). Secret: `BRIDGE_API_KEY` (dev default `dev-bridge-key`).

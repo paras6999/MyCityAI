@@ -17,13 +17,20 @@ function Providers() {
   // Tapping a push notification opens the complaint it is about (docs/API.md §10.2).
   useEffect(() => {
     if (!Notifications) return // web, or Expo Go on Android (no remote push there)
-    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+    const open = (response: { notification: { request: { content: { data?: Record<string, unknown> | null } } } }) => {
       // data values are always strings. Types: complaint_status, feedback_request, announcement.
       const data = response.notification.request.content.data ?? {}
       const id = data.complaint_id
       if (data.type === 'announcement') router.push('/announcements')
       else if (typeof id === 'string' && /^\d+$/.test(id)) router.push({ pathname: '/complaint/[id]', params: { id } })
-    })
+    }
+    // the app was closed and opened by tapping a notification
+    const last = Notifications.getLastNotificationResponse()
+    if (last) {
+      open(last)
+      Notifications.clearLastNotificationResponse()
+    }
+    const subscription = Notifications.addNotificationResponseReceivedListener(open)
     return () => subscription.remove()
   }, [router])
 

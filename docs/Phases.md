@@ -42,8 +42,8 @@ Owners: **P** = Paras (municipal backend + dashboard) · **F** = Friend (citizen
 - [x] P: WebSocket `/ws/dashboard` with role-scoped events
 - [x] P: push sender (Expo push service) + `/auth/device-token`
 - [x] P: dashboard live updates (new complaint appears without refresh, toast)
-- [ ] F: register Expo push token (`getExpoPushTokenAsync` → `POST /auth/device-token`), handle notification tap → open screen
-- [ ] F: pull-to-refresh, loading/empty/error states everywhere
+- [x] F: register Expo push token (`getExpoPushTokenAsync` → `POST /auth/device-token`), handle notification tap → open screen
+- [x] F: pull-to-refresh, loading/empty/error states everywhere
 
 **Done when:** officer sees new complaint instantly; citizen gets push on status change.
 
