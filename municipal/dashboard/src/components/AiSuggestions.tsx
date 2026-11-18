@@ -10,7 +10,13 @@ import { useAuth } from '../auth/useAuth'
 import { formatDateTime } from '../lib/format'
 import { useToast } from './toast/toastContext'
 
-const BASE: Record<string, string> = { officer: '/officer', ward_rep: '/ward', mayor: '/mayor' }
+const BASE: Record<string, string> = {
+  officer: '/officer',
+  dept_head: '/head',
+  ward_rep: '/ward',
+  mayor: '/mayor',
+  admin: '/admin',
+}
 
 /**
  * AI suggestions panel (API.md §6.9): what the agents noticed, e.g. a possible leak.
@@ -24,7 +30,7 @@ export function AiSuggestions() {
   const queryClient = useQueryClient()
   const { data } = useQuery({ queryKey: ['suggestions'], queryFn: listSuggestions })
   const base = (user && BASE[user.role]) ?? '/officer'
-  const canAct = user?.role === 'officer' || user?.role === 'mayor' || user?.role === 'admin'
+  const canAct = user?.role === 'officer' || user?.role === 'dept_head' || user?.role === 'admin'
 
   function onError(error: unknown) {
     toast.show({ title: t('suggestions.failed'), body: error instanceof ApiError ? error.message : undefined })

@@ -1,6 +1,8 @@
 # Caddy web server: HTTPS (free Let's Encrypt certificate), the municipal dashboard, the citizen
 # app for the browser, and the backend behind /api, /ws and /media. Build context = repo root.
 FROM node:22-alpine AS dashboard
+# slow / flaky connections: retry downloads instead of failing the build
+ENV npm_config_fetch_retries=5 npm_config_fetch_retry_maxtimeout=120000 npm_config_fetch_timeout=600000
 ARG PUBLIC_HOST
 WORKDIR /repo/municipal/dashboard
 COPY municipal/dashboard/package.json municipal/dashboard/package-lock.json ./
@@ -10,6 +12,7 @@ COPY municipal/dashboard ./
 RUN VITE_API_URL=https://${PUBLIC_HOST}/api/v1 npm run build
 
 FROM node:22-alpine AS citizen
+ENV npm_config_fetch_retries=5 npm_config_fetch_retry_maxtimeout=120000 npm_config_fetch_timeout=600000
 ARG PUBLIC_HOST
 WORKDIR /repo/citizen-app
 COPY citizen-app/package.json citizen-app/package-lock.json ./

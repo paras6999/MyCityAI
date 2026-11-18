@@ -24,7 +24,9 @@ from app.services.complaints import _aware, _transition, add_event, mark_rep_han
 TRUST_WINDOW_DAYS = 90
 TRUST_START = 70  # a new citizen
 LOW_TRUST = 40  # below this: lower priority, shown to staff
-DECIDERS = ("ward_rep", "mayor", "admin")
+# Appeals and rejection checks are decided inside the administration, never by the officer who
+# rejected: the head of department (own department), else the Chief Officer / Commissioner.
+DECIDERS = ("dept_head", "admin")
 
 
 def _now() -> datetime:
@@ -135,9 +137,12 @@ def appeal(db: Session, complaint: Complaint, citizen: User, reason: str) -> Non
 
 
 def decide(db: Session, complaint: Complaint, actor: User, decision: str, note: str) -> None:
-    """Ward rep / mayor: uphold the rejection or overturn it (reopens it). Caller commits."""
+    """Head of department / Chief Officer: uphold the rejection or overturn it (reopens it).
+    Caller commits."""
     if actor.role not in DECIDERS:
-        raise APIError(403, "FORBIDDEN", "Only the ward rep or the mayor decides reviews")
+        raise APIError(
+            403, "FORBIDDEN", "Only the head of department or the Chief Officer decides reviews"
+        )
     if not is_pending(complaint):
         raise APIError(409, "NO_PENDING_REVIEW", "There is nothing to review for this complaint")
     review = complaint.review
@@ -230,17 +235,21 @@ def check_can_submit(db: Session, user: User) -> None:
 def set_blocked(db: Session, actor: User, citizen: User, reason: str | None) -> None:
     """Block (with a reason) or unblock (reason None) a citizen. Caller commits."""
     if actor.role not in DECIDERS:
-        raise APIError(403, "FORBIDDEN", "Only the ward rep or the mayor can block citizens")
+        raise APIError(
+            403, "FORBIDDEN", "Only the head of department or the Chief Officer can block citizens"
+        )
     if citizen.role != "citizen":
         raise APIError(400, "VALIDATION_ERROR", "Only citizen accounts can be blocked")
-    if actor.role == "ward_rep" and citizen.ward_id != actor.ward_id:
+    if actor.role == "dept_head":
         reported_here = db.scalar(
             select(Complaint.id).where(
-                Complaint.reporter_id == citizen.id, Complaint.ward_id == actor.ward_id
+                Complaint.reporter_id == citizen.id, Complaint.department == actor.department
             )
         )
         if reported_here is None:
-            raise APIError(403, "FORBIDDEN", "You can only block citizens of your ward")
+            raise APIError(
+                403, "FORBIDDEN", "You can only block citizens who reported to your department"
+            )
     citizen.blocked_at = _now() if reason else None
     citizen.blocked_reason = reason
 
@@ -251,7 +260,7 @@ def set_blocked(db: Session, actor: User, citizen: User, reason: str | None) -> 
 def officer_stats(db: Session, viewer: User, ward_id: int | None = None) -> list[dict]:
     """Per officer: resolved, rejected, rejection rate, appeals, overturned rejections."""
     stmt = select(Complaint)
-    if viewer.role == "officer":
+    if viewer.role in ("officer", "dept_head"):
         stmt = stmt.where(Complaint.department == viewer.department)
     elif viewer.role == "ward_rep":
         stmt = stmt.where(Complaint.ward_id == viewer.ward_id)

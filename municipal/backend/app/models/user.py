@@ -6,8 +6,13 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import Base
 
 # Values from shared/constants.json — keep in sync.
-ROLES = ("citizen", "officer", "ward_rep", "mayor", "admin")
-STAFF_ROLES = ("officer", "ward_rep", "mayor", "admin")
+ROLES = ("citizen", "officer", "dept_head", "ward_rep", "mayor", "admin")
+STAFF_ROLES = ("officer", "dept_head", "ward_rep", "mayor", "admin")
+# Work inside one department: field officer and the Head of Department
+DEPARTMENT_ROLES = ("officer", "dept_head")
+# The administration acts on complaints (API.md §6). Elected members (ward_rep = corporator /
+# nagarsevak, mayor / nagaradhyaksha) watch and follow up, but never direct the staff.
+ADMIN_ROLES = ("officer", "dept_head", "admin")
 DEPARTMENTS = ("water", "roads", "waste", "electricity", "drainage", "health", "other")
 LANGUAGES = ("en", "mr", "hi")
 

@@ -24,7 +24,9 @@ from app.services.realtime import hub
 
 router = APIRouter(prefix="/announcements", tags=["announcements"])
 DB = Annotated[Session, Depends(get_db)]
-Poster = Annotated[User, Depends(require_role("officer", "ward_rep", "mayor", "admin"))]
+Poster = Annotated[
+    User, Depends(require_role("officer", "dept_head", "ward_rep", "mayor", "admin"))
+]
 
 
 def _get(db: Session, user: User, announcement_id: int) -> Announcement:

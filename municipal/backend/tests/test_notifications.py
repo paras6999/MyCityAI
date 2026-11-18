@@ -19,7 +19,7 @@ def bell(client, username):
     ).json()
 
 
-def remind(client, complaint_id, username="wardrep.12", note="Please fix before Friday"):
+def remind(client, complaint_id, username="head.roads", note="Please fix before Friday"):
     return client.post(
         f"/api/v1/staff/complaints/{complaint_id}/remind",
         json={"note": note},
@@ -49,9 +49,9 @@ def test_reminder_reaches_the_department_bell(client):
     assert roads["unread"] == 1
     assert roads["items"][0]["type"] == "reminder"
     assert roads["items"][0]["title"] == f"Reminder: Pothole {complaint['code']}"
-    assert roads["items"][0]["body"] == "Prabhag 12 Corporator 1: Please fix before Friday"
+    assert roads["items"][0]["body"] == "City Engineer: Please fix before Friday"
     assert bell(client, "officer.water")["unread"] == 0  # other department
-    assert bell(client, "wardrep.12")["unread"] == 0  # the sender
+    assert bell(client, "head.roads")["unread"] == 0  # the sender
 
 
 def test_reminded_badge_and_filter_until_the_officer_acts(client):
@@ -91,7 +91,7 @@ def test_ward_rep_comment_does_not_clear_the_reminder(client):
 # --- escalations -----------------------------------------------------------------
 
 
-def test_officer_escalation_notifies_ward_rep(client):
+def test_officer_escalation_notifies_head_of_department(client):
     complaint = submit(client, citizen_token(client), category="pothole")
     client.post(
         f"/api/v1/staff/complaints/{complaint['id']}/escalate",
@@ -99,25 +99,27 @@ def test_officer_escalation_notifies_ward_rep(client):
         headers=auth_header(staff_token(client, "officer.roads")),
     )
 
-    rep = bell(client, "wardrep.12")
-    assert rep["unread"] == 1
-    assert rep["items"][0]["title"] == f"Escalated to you: Pothole {complaint['code']}"
-    assert bell(client, "wardrep.7")["unread"] == 0  # other ward
+    head = bell(client, "head.roads")
+    assert head["unread"] == 1
+    assert head["items"][0]["title"] == f"Escalated to you: Pothole {complaint['code']}"
+    assert bell(client, "head.water")["unread"] == 0  # other department
+    assert bell(client, "wardrep.12")["unread"] == 0  # elected members are not in the chain
 
 
-def test_missed_deadline_to_mayor_notifies_mayor(client, db, monkeypatch):
+def test_missed_deadline_to_chief_officer_notifies_admin(client, db, monkeypatch):
     monkeypatch.setattr("app.services.scheduler.SessionLocal", lambda: db)
     complaint = submit(client, citizen_token(client), category="pothole")
-    for _ in range(2):  # officer -> ward rep -> mayor
+    for _ in range(2):  # officer -> head of department -> Chief Officer
         stored = db.get(Complaint, complaint["id"])
         stored.sla_due_at = datetime.now(UTC) - timedelta(hours=1)
         db.commit()
         scheduler.escalation_job()
 
-    titles = [n["title"] for n in bell(client, "mayor")["items"]]
+    titles = [n["title"] for n in bell(client, "admin")["items"]]
     assert f"Escalated to you: Pothole {complaint['code']}" in titles
     officer_titles = [n["title"] for n in bell(client, "officer.roads")["items"]]
-    assert f"Escalated to the mayor: Pothole {complaint['code']}" in officer_titles
+    assert f"Escalated to the Chief Officer: Pothole {complaint['code']}" in officer_titles
+    assert bell(client, "mayor")["unread"] == 0
 
 
 # --- reading ---------------------------------------------------------------------

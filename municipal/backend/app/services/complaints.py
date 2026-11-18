@@ -12,6 +12,7 @@ from app.core.config import get_settings
 from app.core.constants import allowed_transitions, category_info, load_constants, priority_level
 from app.core.errors import APIError
 from app.models import Complaint, TimelineEvent, User, Ward
+from app.models.user import ADMIN_ROLES, DEPARTMENT_ROLES
 from app.schemas.complaint import (
     AiInfo,
     CitizenAiInfo,
@@ -213,7 +214,7 @@ def merge_into(db: Session, duplicate: Complaint, original: Complaint) -> None:
 
 def staff_scope(stmt: Select, user: User) -> Select:
     """Restrict a complaint query to what this staff member may see (API.md §6.1)."""
-    if user.role == "officer":
+    if user.role in DEPARTMENT_ROLES:
         return stmt.where(Complaint.department == user.department)
     if user.role == "ward_rep":
         return stmt.where(Complaint.ward_id == user.ward_id)
@@ -699,8 +700,8 @@ def _citizen_appeal(c: Complaint) -> CitizenAppealOut | None:
 
 def move_ward(db: Session, complaint: Complaint, actor: User, ward_id: int, note: str) -> None:
     """Fix the ward of a complaint reported near a ward line (API.md §6.14). Caller commits."""
-    if actor.role not in ("officer", "ward_rep", "mayor", "admin"):
-        raise APIError(403, "FORBIDDEN", "You cannot change the ward")
+    if actor.role not in ADMIN_ROLES:
+        raise APIError(403, "FORBIDDEN", "Only the municipal administration can change the ward")
     target = db.get(Ward, ward_id)
     if target is None:
         raise APIError(400, "VALIDATION_ERROR", f"Ward {ward_id} does not exist")

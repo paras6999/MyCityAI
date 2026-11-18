@@ -19,11 +19,12 @@ import { useToast } from './toast/toastContext'
 
 const STOPPED: Status[] = ['resolved', 'closed', 'rejected', 'merged', 'appealed']
 // The escalation level each role works at; they may push a complaint one step above it.
-const ROLE_LEVEL: Partial<Record<Role, number>> = { officer: 0, ward_rep: 1 }
+const ROLE_LEVEL: Partial<Record<Role, number>> = { officer: 0, dept_head: 1 }
 
 /**
- * Actions on one complaint. Officers / mayor (`canEdit`) change it; ward reps comment,
- * escalate and remind; officers and ward reps can escalate one level up (API.md §6.6).
+ * Actions on one complaint. The administration (`canEdit`: officer, head of department,
+ * commissioner / chief officer) changes it; officers and heads escalate one level up, heads and
+ * the chief officer remind (API.md §6.6). Ward reps and the mayor add follow-up notes only.
  */
 export function ComplaintActions({
   complaint,
@@ -42,17 +43,17 @@ export function ComplaintActions({
   const [escalating, setEscalating] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // An appealed complaint is decided in the review card (ward rep / mayor), not by status change.
+  // An appealed complaint is decided in the review card (head / chief officer), not by status.
   const next = complaint.status === 'appealed' ? [] : (STATUS_TRANSITIONS[complaint.status] ?? [])
   const canAssign = canEdit && ['new', 'assigned', 'reopened'].includes(complaint.status)
   const isOpen = !STOPPED.includes(complaint.status)
   const myLevel = role ? ROLE_LEVEL[role] : undefined
   const canEscalate =
     isOpen && myLevel !== undefined && complaint.escalation_level <= myLevel && complaint.escalation_level < 2
-  // Escalating always sends the complaint one level above the person doing it (officer → ward rep,
-  // ward rep → mayor), even if it is still at officer level.
-  const escalateTo = myLevel === 0 ? 'escalation.toWardRep' : 'escalation.toMayor'
-  const canRemind = isOpen && (role === 'ward_rep' || role === 'mayor' || role === 'admin')
+  // Escalating always sends the complaint one level above the person doing it (officer → head of
+  // department, head → chief officer), even if it is still at officer level.
+  const escalateTo = myLevel === 0 ? 'escalation.toHead' : 'escalation.toChief'
+  const canRemind = isOpen && (role === 'dept_head' || role === 'admin')
 
   const officers = useQuery({
     queryKey: ['officers', complaint.department],

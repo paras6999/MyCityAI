@@ -27,7 +27,9 @@ export interface NavItem {
   end?: boolean
 }
 
-// Sidebar items per role, from docs/Design.md §8.
+// Sidebar items per role, from docs/Design.md §8. The administration (officer → head of
+// department → commissioner / chief officer) acts on complaints; elected members (ward rep,
+// mayor) watch and follow up only.
 export const NAVIGATION: Record<StaffRole, NavItem[]> = {
   officer: [
     { key: 'myComplaints', icon: ClipboardList, path: '/officer', end: true },
@@ -38,10 +40,18 @@ export const NAVIGATION: Record<StaffRole, NavItem[]> = {
     { key: 'performance', icon: BarChart3, path: '/officer/performance' },
     { key: 'infraInsights', icon: Sparkles },
   ],
+  dept_head: [
+    { key: 'departmentQueue', icon: ClipboardList, path: '/head', end: true },
+    { key: 'escalationInbox', icon: AlertTriangle, path: '/head/escalations' },
+    { key: 'reviews', icon: Scale, path: '/head/reviews' },
+    { key: 'performance', icon: BarChart3, path: '/head/performance' },
+    { key: 'utilities', icon: Activity, path: '/head/utilities' },
+    { key: 'announcements', icon: Megaphone, path: '/head/announcements' },
+    { key: 'infraInsights', icon: Sparkles, path: '/head/insights' },
+  ],
   ward_rep: [
     { key: 'wardOverview', icon: Home, path: '/ward', end: true },
     { key: 'escalations', icon: AlertTriangle, path: '/ward/escalations' },
-    { key: 'reviews', icon: Scale, path: '/ward/reviews' },
     { key: 'allComplaints', icon: ClipboardList, path: '/ward/complaints' },
     { key: 'utilities', icon: Activity, path: '/ward/utilities' },
     { key: 'postAnnouncement', icon: Megaphone, path: '/ward/announcements' },
@@ -53,17 +63,17 @@ export const NAVIGATION: Record<StaffRole, NavItem[]> = {
     { key: 'departments', icon: Building, path: '/mayor/departments' },
     { key: 'utilities', icon: Activity, path: '/mayor/utilities' },
     { key: 'finalEscalations', icon: AlertTriangle, path: '/mayor/escalations' },
-    { key: 'reviews', icon: Scale, path: '/mayor/reviews' },
     { key: 'allComplaints', icon: ClipboardList, path: '/mayor/complaints' },
     { key: 'infraInsights', icon: Sparkles, path: '/mayor/insights' },
     { key: 'cityAnnouncement', icon: Megaphone, path: '/mayor/announcements' },
   ],
-  // Admin = the municipal commissioner's office: city-wide view (same scope as the mayor).
+  // Admin = the commissioner's / chief officer's office: top of the administration, city-wide.
   admin: [
     { key: 'commissionerView', icon: Gauge, path: '/admin', end: true },
     { key: 'wardHeatmap', icon: Map, path: '/admin/wards' },
     { key: 'departments', icon: Building, path: '/admin/departments' },
     { key: 'finalEscalations', icon: AlertTriangle, path: '/admin/escalations' },
+    { key: 'reviews', icon: Scale, path: '/admin/reviews' },
     { key: 'allComplaints', icon: ClipboardList, path: '/admin/complaints' },
     { key: 'infraInsights', icon: Sparkles, path: '/admin/insights' },
     { key: 'users', icon: Users },

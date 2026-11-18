@@ -5,8 +5,9 @@ reminders and escalations until the person has seen them.
 
 Who is notified:
 - reminder        → active officers of the complaint's department
-- escalation to 1 → ward rep(s) of the complaint's ward, and the department's officers
-- escalation to 2 → mayor and admin, the ward rep(s), and the department's officers
+- escalation to 1 → head(s) of the complaint's department, and the department's officers
+- escalation to 2 → Chief Officer / Commissioner (admin), the head(s), and the officers
+Escalations follow the administration only; ward reps and the mayor see them on the dashboard.
 """
 
 from datetime import UTC, datetime
@@ -35,10 +36,8 @@ def _officers(db: Session, complaint: Complaint) -> list[User]:
     return _active(db, User.role == "officer", User.department == complaint.department)
 
 
-def _ward_reps(db: Session, complaint: Complaint) -> list[User]:
-    if complaint.ward_id is None:
-        return []
-    return _active(db, User.role == "ward_rep", User.ward_id == complaint.ward_id)
+def _heads(db: Session, complaint: Complaint) -> list[User]:
+    return _active(db, User.role == "dept_head", User.department == complaint.department)
 
 
 def _add(
@@ -80,7 +79,7 @@ def notify_escalation(db: Session, complaint: Complaint, actor: User | None, not
     """Call after the level was raised. The person who escalated is not notified."""
     level = complaint.escalation_level
     if level >= 2:
-        top = _active(db, User.role.in_(("mayor", "admin")))
+        top = _active(db, User.role == "admin")
         count = _add(
             db,
             top,
@@ -90,31 +89,31 @@ def notify_escalation(db: Session, complaint: Complaint, actor: User | None, not
             note,
             skip=actor,
         )
-        others = _ward_reps(db, complaint) + _officers(db, complaint)
+        others = _heads(db, complaint) + _officers(db, complaint)
         count += _add(
             db,
             others,
             "escalation",
             complaint,
-            f"Escalated to the mayor: {_label(complaint)}",
+            f"Escalated to the Chief Officer: {_label(complaint)}",
             note,
             skip=actor,
         )
         return count
     count = _add(
-        db, _ward_reps(db, complaint), "escalation", complaint,
+        db, _heads(db, complaint), "escalation", complaint,
         f"Escalated to you: {_label(complaint)}", note, skip=actor,
     )  # fmt: skip
     count += _add(
         db, _officers(db, complaint), "escalation", complaint,
-        f"Escalated to the ward rep: {_label(complaint)}", note, skip=actor,
+        f"Escalated to the head of department: {_label(complaint)}", note, skip=actor,
     )  # fmt: skip
     return count
 
 
 def notify_review_request(db: Session, complaint: Complaint, reason: str, why: str) -> int:
-    """Ward rep(s) of the ward decide reviews; without a ward rep, the mayor."""
-    deciders = _ward_reps(db, complaint) or _active(db, User.role == "mayor")
+    """The head(s) of the department decide reviews; without one, the Chief Officer (admin)."""
+    deciders = _heads(db, complaint) or _active(db, User.role == "admin")
     kind = "appeal" if reason == "appeal" else "review"
     title = {
         "appeal": f"Appeal to decide: {_label(complaint)}",

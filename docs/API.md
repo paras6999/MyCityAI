@@ -3,7 +3,7 @@
 > **This file is the agreement between the Citizen App, the Municipal Dashboard and the backends.**
 > If code and this file disagree, this file wins. Change it only through a Pull Request approved by both owners (see [Rules.md](Rules.md#3-api-contract-rules)).
 
-**Version:** 0.1.13 (draft) · **Last updated:** 2026-10-16
+**Version:** 0.1.14 (draft) · **Last updated:** 2026-11-19
 
 ---
 
@@ -74,10 +74,13 @@ The same lists live in machine-readable form in [`shared/constants.json`](../sha
 | Value | Who | Uses |
 |---|---|---|
 | `citizen` | Public | Citizen App |
-| `officer` | Department officer (has `department`) | Dashboard |
-| `ward_rep` | Ward representative (has `ward_id`) | Dashboard |
-| `mayor` | Mayor / commissioner | Dashboard |
-| `admin` | System admin (users, wards, config) | Dashboard |
+| `officer` | Department officer / field staff, e.g. junior engineer, sanitary inspector (has `department`) | Dashboard |
+| `dept_head` | Head of department, e.g. city engineer, health officer (has `department`) | Dashboard |
+| `ward_rep` | Corporator / nagarsevak (has `ward_id`) — elected, **watches and follows up only** | Dashboard |
+| `mayor` | Mayor / nagaradhyaksha — elected, **watches and follows up only** | Dashboard |
+| `admin` | Commissioner (corporation) / Chief Officer (municipal council): top of the administration | Dashboard |
+
+**Administration vs elected members.** Executive power over the staff lies with the commissioner / chief officer (Maharashtra Municipal Corporations Act 1949 s.67(3); Municipal Councils Act 1965 s.77). So only the administration (`officer` → `dept_head` → `admin`) acts on complaints: assign, change status, escalate, remind, decide appeals and reviews, block citizens, move wards, create work orders. `ward_rep` and `mayor` see their scope, add follow-up comments and post announcements, but never direct the staff (`403`).
 
 ### 2.2 `department`
 `water` · `roads` · `waste` · `electricity` · `drainage` · `health` · `other`
@@ -109,7 +112,7 @@ new ──► assigned ──► in_progress ──► resolved ──► closed
  └──► merged   (duplicate merged into another complaint)
 
 rejected ──► appealed ──► rejected (appeal upheld) / reopened (appeal accepted)
-rejected ──► reopened (ward rep / mayor overturn after a random check or re-report)
+rejected ──► reopened (head of department / admin overturn after a random check or re-report)
 ```
 | Status | Meaning | Who sets it |
 |---|---|---|
@@ -121,7 +124,7 @@ rejected ──► reopened (ward rep / mayor overturn after a random check or r
 | `closed` | Citizen confirmed, or no response within 72 h of `resolved` | Citizen / System |
 | `reopened` | Citizen says not fixed | Citizen |
 | `rejected` | Invalid / not municipal responsibility (reason required) | Officer |
-| `appealed` | Citizen challenged the rejection; the ward rep / mayor decides (§5.7, §6.13). SLA clock stopped | Citizen |
+| `appealed` | Citizen challenged the rejection; the head of department / admin decides (§5.7, §6.13). SLA clock stopped | Citizen |
 
 Invalid transitions return `409 INVALID_STATUS_TRANSITION`.
 
@@ -134,7 +137,7 @@ Invalid transitions return `409 INVALID_STATUS_TRANSITION`.
 | `critical` | 90–100 | dark red |
 
 ### 2.6 `escalation_level`
-`0` = officer · `1` = ward_rep · `2` = mayor
+`0` = officer · `1` = dept_head (head of department) · `2` = admin (commissioner / chief officer)
 
 ### 2.7 `announcement_priority`
 `emergency` (push + pinned) · `important` (push) · `general` (feed only)
@@ -162,7 +165,7 @@ Invalid transitions return `409 INVALID_STATUS_TRANSITION`.
   "created_at": "2026-10-02T09:00:00+05:30"
 }
 ```
-`department` only for `officer`; `ward_id` for `citizen` (home ward) and `ward_rep`.
+`department` only for `officer` and `dept_head`; `ward_id` for `citizen` (home ward) and `ward_rep`.
 
 ### 3.2 `Ward`
 The 20 official KMC 2025 wards (prabhags). Each elects 4 corporators (ward 20: 5) = 81 seats.
@@ -410,7 +413,7 @@ A missing `category` is chosen by the AI (or the keyword fallback); a category t
 
 **Anti-spam** (also on `/analyze`, checked before any AI runs):
 - `429 DAILY_LIMIT_REACHED` — max `DAILY_COMPLAINT_LIMIT` (default **10**) complaints per citizen in 24 h; `details: { "limit": 10, "retry_after_minutes": 312 }`.
-- `403 ACCOUNT_BLOCKED` — a ward rep / mayor blocked this citizen for repeated false complaints (§6.13). They can still log in and see their complaints.
+- `403 ACCOUNT_BLOCKED` — a head of department / admin blocked this citizen for repeated false complaints (§6.13). They can still log in and see their complaints.
 - Citizens whose trust score is below 40 (§6.13) are not refused; their new complaints get −10 priority and `ai.reporter_trust` is set.
 
 ### 5.6 Live photo rules (deployment)
@@ -451,7 +454,7 @@ Limitation: a modified app could fake these fields; tamper-proofing needs device
 ```json
 { "reason": "The pole has a KMC number plate, it is a corporation light" }
 ```
-`reason`: 5–500 chars. → `200` `CitizenComplaint` with `status: "appealed"`. The **ward rep** (else the mayor) decides — never the officer who rejected it. The citizen gets the usual status push when it is decided: `reopened` (appeal accepted, new SLA) or back to `rejected` (appeal upheld, with the reason in the timeline).
+`reason`: 5–500 chars. → `200` `CitizenComplaint` with `status: "appealed"`. The **head of the department** (else the admin) decides — never the officer who rejected it. The citizen gets the usual status push when it is decided: `reopened` (appeal accepted, new SLA) or back to `rejected` (appeal upheld, with the reason in the timeline).
 Errors: `409 INVALID_STATUS_TRANSITION` (not rejected), `409 ALREADY_APPEALED`, `409 APPEAL_WINDOW_CLOSED`, `404` (not your complaint).
 
 New optional `CitizenComplaint` fields:
@@ -461,7 +464,7 @@ New optional `CitizenComplaint` fields:
   "appeal": { "reason": "The pole has a KMC number plate…", "status": "pending", "note": null }
 }
 ```
-`appeal_until`: set while an appeal is still possible (status `rejected`, not appealed, window open) — show an **Appeal** button until then; otherwise `null`. `appeal`: `null` until appealed; `status` `pending` · `accepted` · `rejected`, `note` = the ward rep's / mayor's reason. Timeline event types `appealed` and `review_decided` are visible to the citizen.
+`appeal_until`: set while an appeal is still possible (status `rejected`, not appealed, window open) — show an **Appeal** button until then; otherwise `null`. `appeal`: `null` until appealed; `status` `pending` · `accepted` · `rejected`, `note` = the head of department's / admin's reason. Timeline event types `appealed` and `review_decided` are visible to the citizen.
 
 ### 5.5 Home screen summary
 **`GET /citizen/home`**
@@ -477,19 +480,20 @@ New optional `CitizenComplaint` fields:
 ---
 
 ## 6. Staff endpoints
-Backend files: `routes/complaints_staff.py`, `routes/ward.py`, `routes/mayor.py` · Roles: `officer`, `ward_rep`, `mayor`, `admin`
+Backend files: `routes/complaints_staff.py`, `routes/ward.py`, `routes/mayor.py` · Roles: `officer`, `dept_head`, `ward_rep`, `mayor`, `admin`
 
 ### 6.1 Visibility (applied automatically by the backend)
 | Role | Sees |
 |---|---|
 | `officer` | complaints where `department` = own department |
+| `dept_head` | complaints where `department` = own department |
 | `ward_rep` | complaints where `location.ward_id` = own ward |
 | `mayor`, `admin` | all complaints |
 
 ### 6.2 Complaint queue
 **`GET /staff/complaints`**
 
-Query params (all optional): `status`, `category`, `department`, `ward_id`, `priority_level`, `escalation_level`, `escalated` (`true` = escalation inbox: open and level ≥ 1), `reminded` (`true` = open and reminded by a ward rep / mayor, not acted on yet), `sla` (`overdue` \| `due_soon`), `q` (text search), `sort` (`priority` default \| `created_at` \| `sla_due_at`), `page`, `page_size`
+Query params (all optional): `status`, `category`, `department`, `ward_id`, `priority_level`, `escalation_level`, `escalated` (`true` = escalation inbox: open and level ≥ 1), `reminded` (`true` = open and reminded by a head of department / admin, not acted on yet), `sla` (`overdue` \| `due_soon`), `q` (text search), `sort` (`priority` default \| `created_at` \| `sla_due_at`), `page`, `page_size`
 
 → paginated `Complaint`. Without a `status` filter, `merged` reports are left out (they are listed under their original via §6.3 duplicates); use `status=merged` to see them.
 
@@ -505,7 +509,7 @@ Query params (all optional): `status`, `category`, `department`, `ward_id`, `pri
 ```json
 { "status": "in_progress", "assigned_to_id": 42, "note": "Team on site", "category": null, "department": null }
 ```
-All fields optional. Roles: `officer` (own department), `mayor`, `admin`; `ward_rep` → `403`.
+All fields optional. Roles: `officer`, `dept_head` (own department), `admin`; `ward_rep`, `mayor` → `403`.
 
 Rules:
 - Setting `assigned_to_id` on a `new`/`reopened` complaint also moves it to `assigned`. The assignee must be an active officer of the complaint's department (else `400`).
@@ -530,10 +534,10 @@ Only while the complaint is `in_progress` (else `409`). The AI checks the after-
 | Method | Path | Body |
 |---|---|---|
 | `POST` | `/staff/complaints/{id}/comments` | `{ "note": "Material ordered" }` |
-| `POST` | `/staff/complaints/{id}/escalate` | `{ "reason": "Needs extra budget" }` — always one level **above the person escalating**: officer → ward rep (1), ward rep → mayor (2), even if the complaint is still at level 0. → `Complaint` |
-| `POST` | `/staff/complaints/{id}/remind` | `{ "note": "optional" }` — ward rep / mayor / admin nudges the department (live alert on officer dashboards, `reminder` timeline event). Max one per hour → else `429 REMINDED_RECENTLY`. → `Complaint` |
+| `POST` | `/staff/complaints/{id}/escalate` | `{ "reason": "Needs extra budget" }` — always one level **above the person escalating**: officer → head of department (1), head of department → admin (2), even if the complaint is still at level 0. Roles: `officer`, `dept_head`. → `Complaint` |
+| `POST` | `/staff/complaints/{id}/remind` | `{ "note": "optional" }` — head of department / admin nudges the officers (live alert on officer dashboards, `reminder` timeline event). Max one per hour → else `429 REMINDED_RECENTLY`. → `Complaint` |
 
-Escalate errors: `409 ALREADY_ESCALATED` (already above your level), `409 ALREADY_AT_MAYOR`, `409 INVALID_STATUS_TRANSITION` (not open), `403` for mayor/admin (they are the top).
+Escalate errors: `409 ALREADY_ESCALATED` (already above your level), `409 ALREADY_AT_TOP` (already with the admin), `409 INVALID_STATUS_TRANSITION` (not open), `403` for admin (the top) and for ward reps / mayor (not in the chain).
 
 Automatic escalation (scheduler, every 5 min): when `sla_due_at` passes and the complaint is still open (not `resolved` / `closed` / `rejected` / `merged`), the Escalation Agent raises `escalation_level` by 1 (max 2), adds an `escalated` timeline event and gives the new level `escalation_extra_hours` (24 h) as the new `sla_due_at`. The first missed deadline is remembered and counted as an SLA breach.
 
@@ -555,7 +559,7 @@ Automatic escalation (scheduler, every 5 min): when `sla_due_at` passes and the 
   "duplicates_merged": 1127
 }
 ```
-Scope as §6.1 (officer: department, ward rep: ward, mayor/admin: city); optional `?ward_id=`. `escalated_to_me` is `null` for officers (ward rep: open with level ≥ 1, mayor: open with level 2). `avg_resolution_hours` / `satisfaction_avg` are `null` when there is no data. `resolution_rate` = resolved or closed ÷ all (merged and rejected not counted).
+Scope as §6.1 (officer / dept_head: department, ward rep: ward, mayor/admin: city); optional `?ward_id=`. `escalated_to_me` is `null` for officers, ward reps and the mayor (dept_head: open with level ≥ 1 in the department, admin: open with level 2). `avg_resolution_hours` / `satisfaction_avg` are `null` when there is no data. `resolution_rate` = resolved or closed ÷ all (merged and rejected not counted).
 
 **`GET /staff/summary/departments?ward_id=`** — sorted best resolution rate first (ranking)
 ```json
@@ -573,7 +577,7 @@ Scope as §6.1 (officer: department, ward rep: ward, mayor/admin: city); optiona
 ```
 
 ### 6.9 AI suggestions panel
-Backend file: `routes/utilities.py` · Scope as §6.1 (officer: department, ward rep: ward, mayor/admin: all).
+Backend file: `routes/utilities.py` · Scope as §6.1 (officer / dept_head: department, ward rep: ward, mayor/admin: all).
 
 **`GET /staff/ai-suggestions?status=open`** (`open` default · `dismissed` · `actioned` · `all`; newest first, max 50)
 ```json
@@ -598,7 +602,7 @@ Backend file: `routes/utilities.py` · Scope as §6.1 (officer: department, ward
 Anomaly titles: water flow up → "Possible leak / illegal connection", water flow down → "Water supply drop", power load up → "Overload risk", power load down → "Possible power outage". While the problem continues, the same suggestion is updated (not duplicated).
 
 **`POST /staff/ai-suggestions/{id}/dismiss`** → `204` (any staff in scope)
-**`POST /staff/ai-suggestions/{id}/work-order`** → `201` `Complaint` with `source: "sensor"`, no reporter, at the sensor location (leak → `water_leakage`, supply drop → `no_water_supply`, power → `power_outage`), `ai.forecast_risk: 1`. The suggestion becomes `actioned` and `ref.complaint_id` is set. Officer / mayor / admin only (ward rep `403`); `409 SUGGESTION_CLOSED` if already handled.
+**`POST /staff/ai-suggestions/{id}/work-order`** → `201` `Complaint` with `source: "sensor"`, no reporter, at the sensor location (leak → `water_leakage`, supply drop → `no_water_supply`, power → `power_outage`), `ai.forecast_risk: 1`. The suggestion becomes `actioned` and `ref.complaint_id` is set. Officer / dept_head / admin only (ward rep, mayor `403`); `409 SUGGESTION_CLOSED` if already handled.
 
 ### 6.10 Utilities: sensors and forecast
 One water flow (`W<ward>-FLOW`, m3/h, department `water`) and one power load (`P<ward>-LOAD`, kW, `electricity`) sensor per ward — simulated in the prototype (`python -m app.simulate_sensors`).
@@ -624,8 +628,9 @@ One water flow (`W<ward>-FLOW`, m3/h, department `water`) and one power load (`P
 ### 6.12 Staff notifications (dashboard bell)
 Saved per staff member, so reminders and escalations are not lost when the person was offline. Created for:
 - **reminder** → active officers of the complaint's department (the sender is not notified)
-- **escalation to ward rep (1)** → that ward's ward rep(s) + the department's officers
-- **escalation to mayor (2)** → mayor + admin, the ward rep(s) and the department's officers
+- **escalation to head of department (1)** → the department's head(s) + officers
+- **escalation to admin (2)** → admin, the department's head(s) and officers
+- ward reps and the mayor are not notified (not in the chain); they see escalations on their dashboard
 
 | Method | Path | Result |
 |---|---|---|
@@ -638,19 +643,19 @@ Saved per staff member, so reminders and escalations are not lost when the perso
 ```
 `type`: `reminder` · `escalation`. Opening a complaint (`GET /staff/complaints/{id}`) marks its notifications read. Dashboards refresh the bell on WS `complaint.reminder` / `complaint.escalated`.
 
-**Complaint field `last_reminded_at`** (staff view, §3.4): set by `/remind`, cleared when the department acts — status or assignment change (`PATCH`), proof upload, or a comment by an officer / mayor / admin (not by a ward rep). Dashboards show a "Reminded" badge while it is set.
+**Complaint field `last_reminded_at`** (staff view, §3.4): set by `/remind`, cleared when the department acts — status or assignment change (`PATCH`), proof upload, or a comment by an officer / dept_head / admin (not by a ward rep or the mayor). Dashboards show a "Reminded" badge while it is set.
 
 ### 6.13 Fairness: rejection reviews, officer accountability, citizen trust
 Officers cannot quietly bury complaints, and citizens cannot flood the system.
 
-**A rejection gets a second look** (`review_pending: true`, ward rep's bell + "Appeals & reviews" list) when:
+**A rejection gets a second look** (`review_pending: true`, head of department's bell — admin if the department has no head — + "Appeals & reviews" list) when:
 - `appeal` — the citizen appealed (§5.7)
 - `audit` — chosen at random (`REJECTION_AUDIT_RATE`, default 10 % of rejections)
 - `re_reported` — someone reports the same category within 50 m in the next 30 days (`REREPORT_DAYS`)
 
 While `appealed`, the department cannot change the status (`409 APPEAL_PENDING`).
 
-**`POST /staff/complaints/{id}/review`** — ward rep (own ward), mayor, admin
+**`POST /staff/complaints/{id}/review`** — dept_head (own department), admin
 ```json
 { "decision": "overturned", "note": "Pole has KMC plate no. 12-114" }
 ```
@@ -662,7 +667,7 @@ New staff `Complaint` fields (§3.4): `rejected_by` `{id, name}` · `review` `{r
 
 **Reporter trust** `{ "score": 70, "level": "good", "confirmed_false": 0, "resolved": 0 }` — starts at 70, +3 per resolved complaint, −20 per **confirmed** false complaint (rejection upheld after appeal/review, or not appealed within 7 days) in the last 90 days; 0–100. `level`: `good` ≥ 70 · `watch` ≥ 40 · `low`. Rejections still open to appeal, under review or overturned do not count, so an unfair officer cannot lower a citizen's score.
 
-**`POST /staff/citizens/{user_id}/block`** `{ "reason": "Repeated fake photos" }` / **`POST /staff/citizens/{user_id}/unblock`** — ward rep (citizens of / reporting in their ward), mayor, admin → `User` with `blocked_at`, `blocked_reason`. Blocked citizens get `403 ACCOUNT_BLOCKED` on submit.
+**`POST /staff/citizens/{user_id}/block`** `{ "reason": "Repeated fake photos" }` / **`POST /staff/citizens/{user_id}/unblock`** — dept_head (citizens who reported to their department), admin → `User` with `blocked_at`, `blocked_reason`. Blocked citizens get `403 ACCOUNT_BLOCKED` on submit.
 
 **`GET /staff/summary/officers?ward_id=`** — officer accountability (scope as §6.8)
 ```json
@@ -671,7 +676,7 @@ New staff `Complaint` fields (§3.4): `rejected_by` `{id, name}` · `review` `{r
 Sorted by `overturned`, then `rejection_rate`. Bell types (§6.12) add `appeal` and `review`.
 
 ### 6.14 Wards: boundaries, shared ward rep inbox
-Complaints get their ward from the official boundaries (§4.4). Every ward has 4 ward reps (ward 20: 5); **all of them see the ward's complaints and get its notifications** (one shared inbox). So nobody assumes "someone else will do it", the last rep who acted is shown and counted.
+Complaints get their ward from the official boundaries (§4.4). Every ward has 4 ward reps (ward 20: 5); **all of them see the ward's complaints** (one shared view). They follow up with comments; the last rep who followed up is shown and counted. Acting on the complaint is the administration's job (§2.1).
 
 New staff `Complaint` fields (§3.4):
 ```json
@@ -681,13 +686,13 @@ New staff `Complaint` fields (§3.4):
   "rep_handled_at": "2026-10-16T01:41:00+05:30"
 }
 ```
-`ward_check.near_border`: the point is closer than 30 m (or the GPS accuracy) to a ward line, or just outside the city line — the dashboard asks staff to check the ward. `rep_handled_by`: set when a ward rep comments, reminds, escalates, decides a review or moves the ward.
+`ward_check.near_border`: the point is closer than 30 m (or the GPS accuracy) to a ward line, or just outside the city line — the dashboard asks staff to check the ward. `rep_handled_by`: set when a ward rep adds a follow-up comment.
 
 | Method | Path | Role | Purpose |
 |---|---|---|---|
 | `GET` | `/staff/complaints?handled=false` | staff | Complaints no ward rep has acted on yet (`true` = acted on) |
-| `POST` | `/staff/complaints/{id}/ward` | officer, ward_rep (own ward), mayor, admin | Move to the correct ward: `{ "ward_id": 6, "note": "Shop is across the road" }` → `Complaint`. Timeline event `ward_changed` ("Prabhag 12 → Prabhag 6: …"), `ward_check.moved = true`, `rep_handled_by` cleared for the new ward. `409 SAME_WARD` |
-| `GET` | `/staff/summary/reps?ward_id=` | ward_rep (own ward only), mayor, admin | Ward rep accountability (below) |
+| `POST` | `/staff/complaints/{id}/ward` | officer, dept_head, admin | Move to the correct ward: `{ "ward_id": 6, "note": "Shop is across the road" }` → `Complaint`. Timeline event `ward_changed` ("Prabhag 12 → Prabhag 6: …"), `ward_check.moved = true`, `rep_handled_by` cleared for the new ward. `409 SAME_WARD` |
+| `GET` | `/staff/summary/reps?ward_id=` | ward_rep (own ward only), mayor, admin | Ward rep follow-ups (below; `reminders`, `escalated_to_mayor`, `reviews_decided` stay 0 since 0.1.14) |
 
 ```json
 { "items": [ { "user_id": 33, "name": "Prabhag 12 Corporator 3", "ward_id": 12, "actions": 4, "reminders": 1, "escalated_to_mayor": 0, "reviews_decided": 1, "escalations_answered": 2, "avg_response_hours": 3.5 } ] }
@@ -713,11 +718,11 @@ Backend file: `routes/announcements.py`
 |---|---|---|---|
 | `GET` | `/announcements?ward_id=12&active=true&page=` | citizen, staff | Feed. Citizens: own ward (or `ward_id`) + city-wide, published only, emergency first. Staff: their scope incl. drafts. `active=false` adds expired / scheduled ones. All languages are always returned — the app picks `title[lang] ?? title.en`. |
 | `GET` | `/announcements/{id}` | citizen, staff | One announcement |
-| `POST` | `/announcements` | officer, ward_rep, mayor | Create |
+| `POST` | `/announcements` | officer, dept_head, ward_rep, mayor | Create |
 | `PATCH` | `/announcements/{id}` | author, mayor | Edit |
 | `DELETE` | `/announcements/{id}` | author, mayor | Remove |
-| `POST` | `/announcements/draft` | officer, ward_rep, mayor | AI draft from short text |
-| `POST` | `/announcements/{id}/publish` | officer, ward_rep, mayor | Approve an AI draft |
+| `POST` | `/announcements/draft` | officer, dept_head, ward_rep, mayor | AI draft from short text |
+| `POST` | `/announcements/{id}/publish` | officer, dept_head, ward_rep, mayor | Approve an AI draft |
 
 **`POST /announcements`**
 ```json
@@ -735,7 +740,7 @@ Backend file: `routes/announcements.py`
   "auto_translate": true
 }
 ```
-Permission limits: officer → `department` must be their own · ward_rep → `ward_ids` must be exactly `[own ward]` · `city_wide: true` → mayor/admin only (`403` otherwise). Either `ward_ids` or `city_wide` is required (`400`).
+Permission limits: officer / dept_head → `department` must be their own · ward_rep → `ward_ids` must be exactly `[own ward]` · `city_wide: true` → mayor/admin only (`403` otherwise). Either `ward_ids` or `city_wide` is required (`400`).
 → `201` `Announcement`. With `auto_translate` and a Gemini key, `mr` / `hi` are filled immediately; otherwise they stay `null`.
 `important` and `emergency` announcements push to citizens of the covered wards (city-wide: all citizens), each in their own language (`type: "announcement"`, see §10.2). `general` ones only appear in the feed.
 Edit / delete: the author or the mayor/admin. Errors: `404 ANNOUNCEMENT_NOT_FOUND`, `409 ALREADY_PUBLISHED` (publishing twice).
@@ -776,7 +781,7 @@ No personal data is ever returned by this endpoint.
 ---
 
 ## 9. Infrastructure insights
-Backend file: `routes/insights.py` · Roles: `mayor`, `admin` (read), `ward_rep` (own ward). Data comes from the police bridge (§11).
+Backend file: `routes/insights.py` · Roles: `dept_head`, `mayor`, `admin` (read), `ward_rep` (own ward); work orders: `admin` only. Data comes from the police bridge (§11).
 
 | Method | Path | Response |
 |---|---|---|
@@ -812,7 +817,7 @@ Close codes: `4401` = token missing/invalid/expired → refresh the token and re
 | `complaint.updated` | Status / assignment / priority changed |
 | `complaint.escalated` | Escalated one level (automatic or manual); `data.escalation_level` is the new level |
 | `suggestion.created` | AI suggestion created or updated (`data` = suggestion §6.9), same scope rules |
-| `complaint.reminder` | A ward rep / mayor sent a reminder (shown to officers of that department) |
+| `complaint.reminder` | A head of department / admin sent a reminder (shown to officers of that department) |
 | `complaint.feedback` | Citizen confirmed or reopened |
 | `announcement.published` | New announcement in my department / ward |
 | `suggestion.created` | New AI suggestion *(from Phase 6)* |
@@ -912,6 +917,7 @@ Alert model:
 |---|---|---|---|
 | 0.1.0 | 2026-10-02 | First draft | — |
 | 0.1.1 | 2026-10-02 | Added `GET /wards` (§4.4), OTP/login error codes, `type` in JWT payload | Paras · *Friend: pending* |
+| 0.1.14 | 2026-11-19 | Hierarchy follows the administration (KMC commissioner's feedback): new role `dept_head`; escalation levels 1 = `dept_head`, 2 = `admin` (`shared/constants.json`); appeals, reviews, blocking, reminders by `dept_head` / `admin`; `ward_rep` and `mayor` watch and comment only (`403` on PATCH, escalate, remind, review, block, move ward, work orders); `409 ALREADY_AT_MAYOR` → `ALREADY_AT_TOP` | Paras · *Friend: pending (app unaffected)* |
 | 0.1.13 | 2026-10-16 | Official KMC 2025 wards: `Ward` adds `seats`, `areas`, `center`, `reps`; `GET /wards/boundaries` (GeoJSON) and `/wards/locate`; complaints outside KMC limits → `400 OUTSIDE_CITY_LIMITS`; GPS accuracy ≤ 30 m; shared ward rep inbox (§6.14: `ward_check`, `rep_handled_by`, `handled` filter, move ward, `/staff/summary/reps`); timeline event `ward_changed` (`shared/constants.json`) | Paras · *Friend: pending (app: outside-city error, better GPS fix, ward names)* |
 | 0.1.12 | 2026-10-16 | Fairness (§6.13): status `appealed` (+ `shared/constants.json` transitions), citizen appeal (§5.7, `appeal_until`, `appeal`), review decisions, random audits, re-report flags, officer accountability, reporter trust, blocking, daily complaint limit (`429 DAILY_LIMIT_REACHED`, `403 ACCOUNT_BLOCKED`) | Paras · *Friend: pending (app needs Appeal button + new errors)* |
 | 0.1.11 | 2026-10-16 | Escalate goes one level above the escalating person; `last_reminded_at` + `reminded` filter; staff notifications (§6.12) | Paras · *Friend: not affected* |

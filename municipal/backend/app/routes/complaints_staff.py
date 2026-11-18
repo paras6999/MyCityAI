@@ -39,9 +39,12 @@ from app.services.realtime import hub
 
 router = APIRouter(prefix="/staff", tags=["staff"])
 DB = Annotated[Session, Depends(get_db)]
-Staff = Annotated[User, Depends(require_role("officer", "ward_rep", "mayor", "admin"))]
+Staff = Annotated[User, Depends(require_role("officer", "dept_head", "ward_rep", "mayor", "admin"))]
 # Ward reps watch and chase; officers (and mayor/admin) change complaints.
-Editor = Annotated[User, Depends(require_role("officer", "mayor", "admin"))]
+# Changes to the work itself: the administration only (API.md §6). Ward reps and the mayor
+# watch and add follow-up notes, they do not direct the staff.
+Editor = Annotated[User, Depends(require_role("officer", "dept_head", "admin"))]
+Head = Annotated[User, Depends(require_role("dept_head", "admin"))]
 
 
 @router.get("/complaints", response_model=Page[ComplaintOut])
@@ -252,7 +255,7 @@ def upload_proof(
 def add_comment(complaint_id: int, body: CommentCreate, db: DB, user: Staff):
     complaint = service.get_for_staff(db, complaint_id, user)
     service.add_event(db, complaint, "comment", user, note=body.note)
-    if user.role != "ward_rep":  # the department answered the reminder
+    if user.role in ("officer", "dept_head", "admin"):  # the department answered the reminder
         complaint.last_reminded_at = None
     service.mark_rep_handled(complaint, user)
     db.commit()
@@ -266,9 +269,9 @@ def escalate_complaint(
     complaint_id: int,
     body: EscalateIn,
     db: DB,
-    user: Annotated[User, Depends(require_role("officer", "ward_rep"))],
+    user: Annotated[User, Depends(require_role("officer", "dept_head"))],
 ):
-    """Send a complaint one level up: officer → ward rep → mayor (API.md §6.6)."""
+    """Send a complaint one level up: officer → head of department → Chief Officer (§6.6)."""
     complaint = service.get_for_staff(db, complaint_id, user)
     escalation.escalate_manually(db, complaint, user, body.reason.strip())
     db.commit()
@@ -283,9 +286,9 @@ def remind_department(
     complaint_id: int,
     body: RemindIn,
     db: DB,
-    user: Annotated[User, Depends(require_role("ward_rep", "mayor", "admin"))],
+    user: Head,
 ):
-    """Ward rep / mayor nudges the department; officers get a live alert."""
+    """Head of department / Chief Officer nudges the officers; they get a live alert."""
     complaint = service.get_for_staff(db, complaint_id, user)
     escalation.remind(db, complaint, user, (body.note or "").strip() or None)
     db.commit()
@@ -305,10 +308,10 @@ def decide_review(
     complaint_id: int,
     body: ReviewDecisionIn,
     db: DB,
-    user: Annotated[User, Depends(require_role("ward_rep", "mayor", "admin"))],
+    user: Head,
     background: BackgroundTasks,
 ):
-    """Ward rep / mayor: uphold a rejection or overturn it (reopens the complaint)."""
+    """Head of department / Chief Officer: uphold a rejection or overturn it (reopens it)."""
     complaint = service.get_for_staff(db, complaint_id, user)
     previous_status = complaint.status
     fairness.decide(db, complaint, user, body.decision, body.note.strip())
@@ -324,7 +327,7 @@ def decide_review(
 
 
 @router.post("/complaints/{complaint_id}/ward", response_model=ComplaintOut)
-def move_complaint_ward(complaint_id: int, body: MoveWardIn, db: DB, user: Staff):
+def move_complaint_ward(complaint_id: int, body: MoveWardIn, db: DB, user: Editor):
     """Correct the ward of a complaint reported near a ward line (API.md §6.14)."""
     complaint = service.get_for_staff(db, complaint_id, user)
     previous_ward = complaint.ward_id
@@ -345,7 +348,7 @@ def block_citizen(
     user_id: int,
     body: BlockIn,
     db: DB,
-    user: Annotated[User, Depends(require_role("ward_rep", "mayor", "admin"))],
+    user: Head,
 ):
     """Stop a citizen filing new complaints (repeated false reports). They can still log in."""
     citizen = db.get(User, user_id)
@@ -360,7 +363,7 @@ def block_citizen(
 def unblock_citizen(
     user_id: int,
     db: DB,
-    user: Annotated[User, Depends(require_role("ward_rep", "mayor", "admin"))],
+    user: Head,
 ):
     citizen = db.get(User, user_id)
     if citizen is None:
@@ -375,7 +378,7 @@ def list_staff(
     db: DB,
     user: Staff,
     department: Department | None = None,
-    role: Annotated[str | None, Query(pattern="^(officer|ward_rep|mayor|admin)$")] = None,
+    role: Annotated[str | None, Query(pattern="^(officer|dept_head|ward_rep|mayor|admin)$")] = None,
 ):
     """Staff list for the assignment dropdown (API.md §6.7)."""
     stmt = select(User).where(User.role != "citizen", User.is_active.is_(True))

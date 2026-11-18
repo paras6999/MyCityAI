@@ -1,6 +1,6 @@
 {
   "version": "0.1.0",
-  "roles": ["citizen", "officer", "ward_rep", "mayor", "admin"],
+  "roles": ["citizen", "officer", "dept_head", "ward_rep", "mayor", "admin"],
   "departments": ["water", "roads", "waste", "electricity", "drainage", "health", "other"],
   "categories": {
     "pothole":            { "department": "roads",       "sla_hours": 48 },
@@ -37,7 +37,7 @@
     "high":     { "min": 70, "max": 89 },
     "critical": { "min": 90, "max": 100 }
   },
-  "escalation_levels": { "0": "officer", "1": "ward_rep", "2": "mayor" },
+  "escalation_levels": { "0": "officer", "1": "dept_head", "2": "admin" },
   "announcement_priorities": ["emergency", "important", "general"],
   "languages": ["en", "mr", "hi"],
   "complaint_sources": ["citizen_app", "police_bridge", "sensor", "staff"],

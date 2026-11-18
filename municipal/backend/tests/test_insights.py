@@ -83,12 +83,10 @@ def test_recommendation_for_places_with_enough_accidents(client):
 def test_work_order_goes_to_the_right_department_once(client, db):
     three_months(client)
     rec = db.query(InsightRecommendation).filter_by(location_id="rajaram-road").one()
-    mayor = auth_header(staff_token(client, "mayor"))
+    mayor = auth_header(staff_token(client, "admin"))  # the Commissioner
     url = f"/api/v1/insights/recommendations/{rec.id}/work-order"
 
-    assert (
-        client.post(url, headers=auth_header(staff_token(client, "wardrep.12"))).status_code == 403
-    )
+    assert client.post(url, headers=auth_header(staff_token(client, "mayor"))).status_code == 403
     created = client.post(url, headers=mayor)
     assert created.status_code == 201
     body = created.json()

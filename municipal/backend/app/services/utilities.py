@@ -41,8 +41,8 @@ def _hour(value: datetime) -> datetime:
 
 
 def scope(stmt: Select, model, user: User) -> Select:
-    """Officer: own department · ward rep: own ward · mayor / admin: everything."""
-    if user.role == "officer":
+    """Officer / head of department: own department · ward rep: own ward · others: all."""
+    if user.role in ("officer", "dept_head"):
         return stmt.where(model.department == user.department)
     if user.role == "ward_rep":
         return stmt.where(model.ward_id == user.ward_id)

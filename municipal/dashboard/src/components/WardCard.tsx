@@ -10,7 +10,7 @@ import { useWards } from '../hooks/useWards'
 import { formatDateTime, wardLabel } from '../lib/format'
 import { useToast } from './toast/toastContext'
 
-const CAN_MOVE: Role[] = ['officer', 'ward_rep', 'mayor', 'admin']
+const CAN_MOVE: Role[] = ['officer', 'dept_head', 'admin']
 
 /**
  * Ward of the complaint (official boundaries), a warning when it was reported right next to a

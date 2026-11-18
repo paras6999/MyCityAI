@@ -65,6 +65,7 @@ The seed adds 20 sample wards and these staff accounts (password = `SEED_STAFF_P
 | `admin` | admin |
 | `mayor` | mayor |
 | `officer.water`, `officer.roads`, `officer.waste`, `officer.electricity`, `officer.drainage`, `officer.health` | officer (one per department) |
+| `head.water`, `head.roads`, `head.waste`, `head.electricity`, `head.drainage`, `head.health` | dept_head (head of department) |
 | `wardrep.7`, `wardrep.11`, `wardrep.12`, `wardrep.16` | ward_rep |
 
 Citizens log in with any phone number; in development the OTP is always `DEV_OTP` (default `123456`).

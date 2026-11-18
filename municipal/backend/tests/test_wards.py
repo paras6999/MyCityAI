@@ -104,7 +104,7 @@ def test_complaint_gets_ward_from_boundaries_and_border_flag(client):
 # --- four reps, one inbox -------------------------------------------------------
 
 
-def test_all_reps_of_the_ward_see_and_get_escalations(client):
+def test_all_reps_of_the_ward_see_escalations_but_the_head_gets_them(client):
     complaint = submit(client, citizen_token(client), category="pothole")
     client.post(
         f"/api/v1/staff/complaints/{complaint['id']}/escalate",
@@ -112,8 +112,9 @@ def test_all_reps_of_the_ward_see_and_get_escalations(client):
         headers=staff(client, "officer.roads"),
     )
     for rep in ("wardrep.12", "wardrep.12.2", "wardrep.12.3", "wardrep.12.4"):
-        assert complaint["id"] in queue(client, rep)
-        assert bell(client, rep)["unread"] == 1
+        assert complaint["id"] in queue(client, rep)  # they can follow it
+        assert bell(client, rep)["unread"] == 0  # but it is not theirs to act on
+    assert bell(client, "head.roads")["unread"] == 1
     assert complaint["id"] not in queue(client, "wardrep.13")
 
 
@@ -147,9 +148,9 @@ def test_first_rep_to_act_is_shown_and_counted(client):
     assert len(city["items"]) == 81
 
 
-def test_rep_moves_complaint_to_the_right_ward(client):
+def test_officer_moves_complaint_to_the_right_ward(client):
     complaint = submit(client, citizen_token(client), category="garbage", **NEAR_WARD_LINE)
-    rep = staff(client, "wardrep.12")
+    rep = staff(client, "officer.waste")
     url = f"/api/v1/staff/complaints/{complaint['id']}/ward"
 
     assert client.post(url, json={"ward_id": 12, "note": "same"}, headers=rep).status_code == 409

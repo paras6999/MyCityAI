@@ -35,7 +35,7 @@ def appeal(client, token, complaint_id, reason="It is a public road, see the bus
     )
 
 
-def decide(client, complaint_id, decision, username="wardrep.12", note="Checked the site"):
+def decide(client, complaint_id, decision, username="head.roads", note="Checked the site"):
     return client.post(
         f"/api/v1/staff/complaints/{complaint_id}/review",
         json={"decision": decision, "note": note},
@@ -43,7 +43,7 @@ def decide(client, complaint_id, decision, username="wardrep.12", note="Checked 
     )
 
 
-def review_queue(client, username="wardrep.12"):
+def review_queue(client, username="head.roads"):
     response = client.get(
         "/api/v1/staff/complaints", params={"review": "pending"}, headers=staff(client, username)
     )
@@ -68,7 +68,7 @@ def bare_submit(client, token):
 # --- appeal ----------------------------------------------------------------------
 
 
-def test_citizen_appeal_goes_to_ward_rep_and_overturn_reopens(client):
+def test_citizen_appeal_goes_to_head_of_department_and_overturn_reopens(client):
     token = citizen_token(client)
     complaint = submit(client, token, category="pothole")
     reject(client, complaint["id"])
@@ -81,9 +81,9 @@ def test_citizen_appeal_goes_to_ward_rep_and_overturn_reopens(client):
     assert body["status"] == "appealed"
     assert body["appeal"]["status"] == "pending"
     assert review_queue(client) == [complaint["id"]]
-    assert bell(client, "wardrep.12")["items"][0]["type"] == "appeal"
+    assert bell(client, "head.roads")["items"][0]["type"] == "appeal"
 
-    # the officer cannot touch it while the ward rep decides
+    # the officer cannot touch it while the head of department decides
     again = client.patch(
         f"/api/v1/staff/complaints/{complaint['id']}",
         json={"status": "rejected", "note": "Still private"},
@@ -138,13 +138,13 @@ def test_appeal_rules(client, db):
 # --- random audit and re-reports ------------------------------------------------
 
 
-def test_random_audit_sends_rejection_to_ward_rep(client, monkeypatch):
+def test_random_audit_sends_rejection_to_head_of_department(client, monkeypatch):
     monkeypatch.setattr("app.services.fairness.random.random", lambda: 0.0)
     complaint = submit(client, citizen_token(client), category="pothole")
     reject(client, complaint["id"])
 
     assert review_queue(client) == [complaint["id"]]
-    assert bell(client, "wardrep.12")["items"][0]["type"] == "review"
+    assert bell(client, "head.roads")["items"][0]["type"] == "review"
     assert decide(client, complaint["id"], "upheld").json()["status"] == "rejected"
 
 
@@ -155,7 +155,7 @@ def test_reported_again_near_a_rejection_flags_it(client):
 
     assert review_queue(client) == [first["id"]]
     detail = client.get(
-        f"/api/v1/staff/complaints/{first['id']}", headers=staff(client, "wardrep.12")
+        f"/api/v1/staff/complaints/{first['id']}", headers=staff(client, "head.roads")
     ).json()
     assert detail["review"]["reason"] == "re_reported"
     assert detail["rejected_by"]["name"]
@@ -207,14 +207,14 @@ def test_trust_drops_only_for_confirmed_false_reports(client):
     token = citizen_token(client)
     complaint = submit(client, token, category="pothole")
     reject(client, complaint["id"])
-    rep = staff(client, "wardrep.12")
+    head = staff(client, "head.roads")
     url = f"/api/v1/staff/complaints/{complaint['id']}"
 
-    assert client.get(url, headers=rep).json()["reporter_trust"]["score"] == 70  # appealable
+    assert client.get(url, headers=head).json()["reporter_trust"]["score"] == 70  # appealable
 
     appeal(client, token, complaint["id"])
     decide(client, complaint["id"], "upheld")
-    trust = client.get(url, headers=rep).json()["reporter_trust"]
+    trust = client.get(url, headers=head).json()["reporter_trust"]
     assert trust["score"] == 50
     assert trust["confirmed_false"] == 1
 
@@ -222,17 +222,17 @@ def test_trust_drops_only_for_confirmed_false_reports(client):
 def test_blocked_citizen_cannot_file(client):
     token = citizen_token(client)
     complaint = submit(client, token, category="pothole")
-    rep = staff(client, "wardrep.12")
-    detail = client.get(f"/api/v1/staff/complaints/{complaint['id']}", headers=rep).json()
+    head = staff(client, "head.roads")
+    detail = client.get(f"/api/v1/staff/complaints/{complaint['id']}", headers=head).json()
     block_url = f"/api/v1/staff/citizens/{detail['reporter']['id']}/block"
 
     officer = staff(client, "officer.roads")
     assert client.post(block_url, json={"reason": "Fake"}, headers=officer).status_code == 403
-    blocked = client.post(block_url, json={"reason": "Fake photos"}, headers=rep).json()
+    blocked = client.post(block_url, json={"reason": "Fake photos"}, headers=head).json()
     assert blocked["blocked_reason"] == "Fake photos"
     assert bare_submit(client, token).json()["error"]["code"] == "ACCOUNT_BLOCKED"
 
-    client.post(block_url.replace("/block", "/unblock"), headers=rep)
+    client.post(block_url.replace("/block", "/unblock"), headers=head)
     submit(client, token, category="garbage")  # works again
 
 
@@ -266,7 +266,8 @@ def test_low_trust_reporter_gets_lower_priority_even_after_rescoring(client, db)
             username="officer.waste" if category == "garbage" else "officer.electricity",
         )
         appeal(client, token, complaint["id"])
-        decide(client, complaint["id"], "upheld")
+        head = "head.waste" if category == "garbage" else "head.electricity"
+        decide(client, complaint["id"], "upheld", username=head)
 
     low = submit(client, token, category="pothole")
     normal = submit(

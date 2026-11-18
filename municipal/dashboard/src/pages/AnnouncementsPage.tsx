@@ -58,7 +58,7 @@ export function AnnouncementsPage() {
     const until = String(form.get('valid_until') ?? '')
     return {
       priority,
-      department: role === 'officer' ? user?.department : null,
+      department: role === 'officer' || role === 'dept_head' ? user?.department : null,
       ward_ids: isWardRep && user?.ward_id ? [user.ward_id] : cityWide ? [] : wardIds,
       city_wide: cityWide,
       valid_until: until ? new Date(until).toISOString() : null,

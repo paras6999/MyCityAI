@@ -40,7 +40,7 @@ export function InsightsPage({ base }: { base: string }) {
   const toast = useToast()
   const queryClient = useQueryClient()
   const { byId: wards } = useWards()
-  const canAct = user?.role === 'mayor' || user?.role === 'admin'
+  const canAct = user?.role === 'admin' // work orders: the commissioner / chief officer
 
   const hotspots = useQuery({ queryKey: ['insights', 'hotspots'], queryFn: getHotspots })
   const roads = useQuery({ queryKey: ['insights', 'congestion'], queryFn: getCongestion })

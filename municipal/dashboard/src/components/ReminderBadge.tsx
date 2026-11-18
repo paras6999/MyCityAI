@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { formatDateTime } from '../lib/format'
 
-/** "Reminded" while a ward rep / mayor reminder waits for the department to act. */
+/** "Reminded" while a head of department / chief officer reminder waits for the officer. */
 export function ReminderBadge({ at }: { at?: string | null }) {
   const { t } = useTranslation()
   if (!at) return null

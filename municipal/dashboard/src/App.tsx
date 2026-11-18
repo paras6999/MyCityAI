@@ -81,15 +81,25 @@ export default function App() {
         <Route path="announcements" element={<AnnouncementsPage />} />
       </Route>
 
-      <Route path="/ward" element={<RoleSection role="ward_rep" />}>
-        <Route index element={<OverviewPage role="ward_rep" />} />
+      <Route path="/head" element={<RoleSection role="dept_head" />}>
+        <Route
+          index
+          element={
+            <ComplaintQueuePage
+              titleKey="nav.departmentQueue"
+              detailBase="/head/complaints"
+              header={<AiSuggestions />}
+            />
+          }
+        />
+        <Route path="complaints/:id" element={<ComplaintDetailPage backTo="/head" />} />
         <Route
           path="escalations"
           element={
             <ComplaintQueuePage
-              titleKey="nav.escalations"
-              subtitleKey="queue.escalationsWard"
-              detailBase="/ward/complaints"
+              titleKey="nav.escalationInbox"
+              subtitleKey="queue.escalationsHead"
+              detailBase="/head/complaints"
               fixed={ESCALATED}
               defaultSort="sla_due_at"
             />
@@ -101,9 +111,29 @@ export default function App() {
             <ComplaintQueuePage
               titleKey="nav.reviews"
               subtitleKey="queue.reviews"
-              detailBase="/ward/complaints"
+              detailBase="/head/complaints"
               fixed={REVIEWS}
               defaultSort="created_at"
+            />
+          }
+        />
+        <Route path="performance" element={<OverviewPage role="dept_head" />} />
+        <Route path="utilities" element={<UtilitiesPage />} />
+        <Route path="announcements" element={<AnnouncementsPage />} />
+        <Route path="insights" element={<InsightsPage base="/head" />} />
+      </Route>
+
+      <Route path="/ward" element={<RoleSection role="ward_rep" />}>
+        <Route index element={<OverviewPage role="ward_rep" />} />
+        <Route
+          path="escalations"
+          element={
+            <ComplaintQueuePage
+              titleKey="nav.escalations"
+              subtitleKey="queue.escalationsWatch"
+              detailBase="/ward/complaints"
+              fixed={ESCALATED}
+              defaultSort="sla_due_at"
             />
           }
         />
@@ -127,23 +157,10 @@ export default function App() {
           element={
             <ComplaintQueuePage
               titleKey="nav.finalEscalations"
-              subtitleKey="queue.escalationsMayor"
+              subtitleKey="queue.escalationsWatchCity"
               detailBase="/mayor/complaints"
               fixed={{ ...ESCALATED, escalation_level: 2 }}
               defaultSort="sla_due_at"
-              wardFilter
-            />
-          }
-        />
-        <Route
-          path="reviews"
-          element={
-            <ComplaintQueuePage
-              titleKey="nav.reviews"
-              subtitleKey="queue.reviews"
-              detailBase="/mayor/complaints"
-              fixed={REVIEWS}
-              defaultSort="created_at"
               wardFilter
             />
           }
@@ -168,10 +185,23 @@ export default function App() {
           element={
             <ComplaintQueuePage
               titleKey="nav.finalEscalations"
-              subtitleKey="queue.escalationsMayor"
+              subtitleKey="queue.escalationsChief"
               detailBase="/admin/complaints"
               fixed={{ ...ESCALATED, escalation_level: 2 }}
               defaultSort="sla_due_at"
+              wardFilter
+            />
+          }
+        />
+        <Route
+          path="reviews"
+          element={
+            <ComplaintQueuePage
+              titleKey="nav.reviews"
+              subtitleKey="queue.reviews"
+              detailBase="/admin/complaints"
+              fixed={REVIEWS}
+              defaultSort="created_at"
               wardFilter
             />
           }

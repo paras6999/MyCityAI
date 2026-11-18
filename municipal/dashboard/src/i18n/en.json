@@ -13,9 +13,10 @@
   "roles": {
     "citizen": "Citizen",
     "officer": "Department Officer",
-    "ward_rep": "Ward Representative",
+    "ward_rep": "Corporator (Ward Representative)",
     "mayor": "Mayor",
-    "admin": "Commissioner (Admin)"
+    "admin": "Commissioner / Chief Officer",
+    "dept_head": "Head of Department"
   },
   "departments": {
     "water": "Water Supply",
@@ -48,14 +49,17 @@
     "slaSettings": "SLA Settings",
     "utilities": "Utilities",
     "reviews": "Appeals & reviews",
-    "commissionerView": "Commissioner's View"
+    "commissionerView": "Commissioner's View",
+    "departmentQueue": "Department Queue",
+    "escalationInbox": "Escalation Inbox"
   },
   "home": {
     "title": {
       "officer": "My Complaints",
       "ward_rep": "Ward Overview",
       "mayor": "City Overview",
-      "admin": "Commissioner's Overview"
+      "admin": "Commissioner's Overview",
+      "dept_head": "Department Queue"
     },
     "scopeDepartment": "{{department}} department",
     "scopeWard": "{{name}}",
@@ -63,7 +67,7 @@
   },
   "login": {
     "title": "Staff sign in",
-    "description": "For the commissioner's office, department officers, ward representatives and the mayor's office.",
+    "description": "For the commissioner's / chief officer's office, heads of department, officers, corporators and the mayor's office.",
     "username": "Username",
     "password": "Password",
     "submit": "Sign in",
@@ -73,7 +77,7 @@
     "heroTitle": "Every complaint, routed and resolved.",
     "heroBody": "AI agents prioritise civic issues, route them to the right department and escalate anything that misses its deadline.",
     "featurePriority": "AI-sorted priority queue",
-    "featureEscalation": "Automatic escalation: officer → ward → mayor",
+    "featureEscalation": "Automatic escalation: officer → head of department → chief officer",
     "featureTransparency": "Public statistics for every ward",
     "footer": "College project prototype · sample data only",
     "publicStats": "View public city statistics"
@@ -165,12 +169,14 @@
     "ward": "Ward",
     "allWards": "All wards",
     "escalationsOfficer": "Your department's complaints that went above you — deadline first",
-    "escalationsWard": "Complaints escalated to you after the officer missed the deadline — deadline first",
-    "escalationsMayor": "Complaints the ward representatives could not get resolved — deadline first",
     "remindedOnly": "Reminded",
     "reviews": "Rejections to look at again: citizen appeals, random checks and problems reported again after a rejection.",
     "notHandled": "Not handled yet",
-    "handledBy": "Handled by {{name}}"
+    "handledBy": "Handled by {{name}}",
+    "escalationsHead": "Your department's complaints that missed their deadline or were escalated by an officer — deadline first",
+    "escalationsWatch": "Escalated complaints in your ward. The administration acts on them; you can follow up with a note.",
+    "escalationsWatchCity": "Complaints escalated to the commissioner / chief officer — for your information",
+    "escalationsChief": "Complaints the heads of department could not get resolved — deadline first"
   },
   "detail": {
     "back": "Back to complaints",
@@ -248,7 +254,7 @@
     "newComplaint": "New complaint: {{category}}",
     "escalated": "Escalated to you: {{category}}",
     "escalatedAway": "Escalated above you: {{category}}",
-    "reminder": "Reminder from the ward / mayor: {{category}}",
+    "reminder": "Reminder from the head of department: {{category}}",
     "suggestion": "AI: {{title}}"
   },
   "ai": {
@@ -349,16 +355,16 @@
   },
   "escalation": {
     "title": "Escalated",
-    "level1": "Ward rep",
-    "level2": "Mayor",
-    "toWardRep": "Escalate to ward rep",
-    "toMayor": "Escalate to mayor",
+    "level1": "Head of dept.",
+    "level2": "Chief Officer",
     "reason": "Why does this need to go higher?",
     "reasonPlaceholder": "e.g. Needs extra budget / another department",
     "confirm": "Escalate",
     "done": "Complaint escalated",
-    "remind": "Remind department",
-    "reminded": "Reminder sent"
+    "remind": "Remind officers",
+    "reminded": "Reminder sent",
+    "toHead": "Escalate to head of department",
+    "toChief": "Escalate to chief officer"
   },
   "kpi": {
     "open": "Open",
@@ -406,7 +412,8 @@
       "ward": "Ward",
       "pending": "Pending",
       "escalated": "Escalated"
-    }
+    },
+    "escalatedWard": "Escalated in my ward (for follow-up)"
   },
   "stats": {
     "title": "How is our city doing?",
@@ -471,7 +478,7 @@
   },
   "reminder": {
     "badge": "Reminded",
-    "title": "Reminder from the ward / mayor on {{time}} — waiting for the department"
+    "title": "Reminder from the head of department / chief officer on {{time}} — waiting for the officer"
   },
   "bell": {
     "label": "Notifications ({{count}} unread)",
@@ -531,20 +538,17 @@
     "moveButton": "Move",
     "moved_toast": "Complaint moved to {{name}}",
     "handledBy": "Handled by {{name}} · {{time}}",
-    "notHandled": "No ward rep has acted on this yet",
-    "team": "Ward representatives",
-    "teamHint": "All {{count}} corporators share this ward's inbox. Who acted, and how fast they answered escalations.",
-    "teamHintCity": "All 81 corporators. The corporators of a ward share its inbox; who acted, and how fast they answered escalations."
+    "notHandled": "No corporator has followed up on this yet",
+    "team": "Corporators",
+    "teamHint": "All {{count}} corporators of this ward: follow-up notes they added and how fast.",
+    "teamHintCity": "All corporators: follow-up notes they added and how fast. Corporators follow up; the administration acts."
   },
   "reps": {
     "col": {
       "rep": "Representative",
       "ward": "Ward",
-      "actions": "Actions",
-      "reminders": "Reminders",
-      "toMayor": "Sent to mayor",
-      "reviews": "Reviews decided",
-      "answered": "Escalations answered",
+      "actions": "Follow-ups",
+      "answered": "Escalations followed up",
       "response": "Avg. response"
     }
   },

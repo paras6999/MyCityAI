@@ -67,6 +67,12 @@
 - Who builds the police system in Phase 9?
 
 ## Log
+### 2026-11-19 — Hierarchy follows the administration (branch `municipal/admin-hierarchy`)
+- Why: the KMC Commissioner said corporators must not interfere in the administrative chain; next meeting is with the Kagal Nagar Parishad Chief Officer. Law: executive power is the commissioner's (MMC Act 1949 s.67(3)) / chief officer's (Municipal Councils Act 1965 s.77, President's control removed in 2018).
+- New role `dept_head` (head of department, department-scoped). Escalation: officer (0) → dept_head (1) → admin = commissioner / chief officer (2). Appeals, reviews, blocking, reminders: dept_head / admin. Work orders from insights: admin.
+- `ward_rep` (corporator / nagarsevak) and `mayor` (mayor / nagaradhyaksha): see their scope, add follow-up comments, post announcements; `403` on PATCH, escalate, remind, review, block, move ward, work orders. Not notified about escalations.
+- Migration 0015 (role check). Seed adds `head.water|roads|waste|electricity|drainage|health`. Dashboard: `/head` section; ward/mayor review pages removed, admin gets Appeals & reviews. API.md 0.1.14 + `shared/constants.json` (roles, escalation_levels) — changed on Paras's request; friend's approval pending (citizen app unaffected).
+
 ### 2026-11-19 — Phase 3 citizen app finished (branch `app/phase3-polish`)
 - Push: token registered after login / from Notifications tab; tapping a notification opens the complaint or announcements — now also when the app was closed (`getLastNotificationResponse`).
 - Pull-to-refresh spinner now shows on Announcements and Stats too; every screen has loading / empty / error states.

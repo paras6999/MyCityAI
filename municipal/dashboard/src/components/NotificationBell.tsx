@@ -17,8 +17,10 @@ const KIND: Record<StaffNotification['type'], { icon: LucideIcon; tone: string }
 
 const DETAIL_BASE: Partial<Record<StaffRole, string>> = {
   officer: '/officer/complaints',
+  dept_head: '/head/complaints',
   ward_rep: '/ward/complaints',
   mayor: '/mayor/complaints',
+  admin: '/admin/complaints',
 }
 
 /**

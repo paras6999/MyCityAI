@@ -1,6 +1,8 @@
-"""Escalation Agent (API.md §6.6): missed deadlines move a complaint up officer → ward rep → mayor.
+"""Escalation Agent (API.md §6.6): missed deadlines move a complaint up the administration:
+officer → head of department → Chief Officer / Commissioner.
 
-Level 0 = department officer, 1 = ward representative, 2 = mayor (shared/constants.json).
+Level 0 = department officer, 1 = head of department, 2 = Chief Officer / Commissioner (admin)
+(shared/constants.json). Elected members (ward rep, mayor) are never part of the chain.
 Each step gives the next level `escalation_extra_hours` before the next automatic step.
 """
 
@@ -16,9 +18,9 @@ from app.services import notifications
 from app.services.complaints import SLA_STOPPED, _aware, _now, add_event, mark_rep_handled
 
 MAX_LEVEL = 2
-LEVEL_NAMES = {1: "ward representative", 2: "mayor"}
+LEVEL_NAMES = {1: "head of department", 2: "Chief Officer"}
 # The level a staff member works at; they may push a complaint one step above it.
-ROLE_LEVEL = {"officer": 0, "ward_rep": 1}
+ROLE_LEVEL = {"officer": 0, "dept_head": 1}
 REMINDER_GAP = timedelta(hours=1)
 
 
@@ -58,12 +60,12 @@ def escalate_overdue(db: Session) -> list[Complaint]:
 
 
 def escalate_manually(db: Session, complaint: Complaint, actor: User, reason: str) -> None:
-    """Send the complaint one level above the person escalating: officer → ward rep,
-    ward rep → mayor (even if the complaint is still at officer level)."""
+    """Send the complaint one level above the person escalating: officer → head of department,
+    head of department → Chief Officer (even if the complaint is still at officer level)."""
     if complaint.status in SLA_STOPPED:
         raise APIError(409, "INVALID_STATUS_TRANSITION", "Only open complaints can be escalated")
     if complaint.escalation_level >= MAX_LEVEL:
-        raise APIError(409, "ALREADY_AT_MAYOR", "This complaint is already with the mayor")
+        raise APIError(409, "ALREADY_AT_TOP", "This complaint is already with the Chief Officer")
     if complaint.escalation_level > ROLE_LEVEL.get(actor.role, -1):
         raise APIError(409, "ALREADY_ESCALATED", "This complaint is already above your level")
     target = ROLE_LEVEL[actor.role] + 1
@@ -71,7 +73,7 @@ def escalate_manually(db: Session, complaint: Complaint, actor: User, reason: st
 
 
 def remind(db: Session, complaint: Complaint, actor: User, note: str | None) -> None:
-    """Ward rep / mayor chases the department. One reminder per hour per complaint."""
+    """Head of department / Chief Officer chases the officers. One reminder per hour."""
     if complaint.status in SLA_STOPPED:
         raise APIError(409, "INVALID_STATUS_TRANSITION", "This complaint is no longer open")
     last = db.scalar(

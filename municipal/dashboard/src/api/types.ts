@@ -1,7 +1,7 @@
 // Types copied from docs/API.md. Keep names and values identical to the contract.
 
 /** API.md §2.1 */
-export type Role = 'citizen' | 'officer' | 'ward_rep' | 'mayor' | 'admin'
+export type Role = 'citizen' | 'officer' | 'dept_head' | 'ward_rep' | 'mayor' | 'admin'
 export type StaffRole = Exclude<Role, 'citizen'>
 
 /** API.md §2.2 */
@@ -229,7 +229,7 @@ export interface Complaint {
   sla_hours: number
   sla_due_at: string
   escalation_level: number
-  /** Set while a ward rep / mayor reminder waits for the department (API.md §6.6) */
+  /** Set while a head of department / chief officer reminder waits for the officer (API.md §6.6) */
   last_reminded_at?: string | null
   proof: Proof | null
   feedback: Feedback | null
@@ -243,7 +243,7 @@ export interface Complaint {
   /** Officer who rejected it (API.md §6.13) */
   rejected_by?: { id: number; name: string | null } | null
   review?: Review | null
-  /** Appeal / random check / re-report waiting for the ward rep or mayor */
+  /** Appeal / random check / re-report waiting for the head of department or chief officer */
   review_pending?: boolean
   /** Only on GET /staff/complaints/{id} */
   reporter_trust?: ReporterTrust | null

@@ -38,40 +38,53 @@ def inbox(client, token, **params):
 # --- automatic ---------------------------------------------------------------
 
 
-def test_overdue_complaint_goes_to_ward_rep_then_mayor(client, db, run_job):
-    complaint = submit(client, citizen_token(client), category="pothole")  # ward 12
-    rep = staff_token(client, "wardrep.12")
-    mayor = staff_token(client, "mayor")
+def test_overdue_complaint_goes_up_the_administration(client, db, run_job):
+    complaint = submit(client, citizen_token(client), category="pothole")  # roads, ward 12
+    head = staff_token(client, "head.roads")
+    chief = staff_token(client, "admin")
 
     assert run_job() == 0  # not due yet
     overdue(db, complaint["id"])
     assert run_job() == 1
 
-    body = staff_view(client, rep, complaint["id"])
+    body = staff_view(client, head, complaint["id"])
     assert body["escalation_level"] == 1
-    # the ward rep gets a fresh 24 h
+    # the head of department gets a fresh 24 h
     due = datetime.fromisoformat(body["sla_due_at"])
     assert timedelta(hours=23) < due - datetime.now(UTC) <= timedelta(hours=24)
-    assert inbox(client, rep) == [complaint["id"]]
-    assert inbox(client, mayor, escalation_level=2) == []
+    assert inbox(client, head) == [complaint["id"]]
+    assert inbox(client, chief, escalation_level=2) == []
 
     overdue(db, complaint["id"])
     assert run_job() == 1
 
-    assert staff_view(client, mayor, complaint["id"])["escalation_level"] == 2
-    assert inbox(client, mayor, escalation_level=2) == [complaint["id"]]
-    # already at the top: stays with the mayor
+    assert staff_view(client, chief, complaint["id"])["escalation_level"] == 2
+    assert inbox(client, chief, escalation_level=2) == [complaint["id"]]
+    # already at the top: stays with the Chief Officer
     overdue(db, complaint["id"])
     assert run_job() == 0
 
     timeline = client.get(
-        f"/api/v1/staff/complaints/{complaint['id']}/timeline", headers=auth_header(mayor)
+        f"/api/v1/staff/complaints/{complaint['id']}/timeline", headers=auth_header(chief)
     ).json()["items"]
     notes = [e["note"] for e in timeline if e["type"] == "escalated"]
     assert notes == [
-        "Deadline missed: escalated to the ward representative",
-        "Deadline missed: escalated to the mayor",
+        "Deadline missed: escalated to the head of department",
+        "Deadline missed: escalated to the Chief Officer",
     ]
+
+
+def test_other_departments_head_does_not_see_it(client, db, run_job):
+    complaint = submit(client, citizen_token(client), category="pothole")  # roads
+    overdue(db, complaint["id"])
+    run_job()
+
+    water_head = staff_token(client, "head.water")
+    assert inbox(client, water_head) == []
+    response = client.get(
+        f"/api/v1/staff/complaints/{complaint['id']}", headers=auth_header(water_head)
+    )
+    assert response.status_code == 404
 
 
 def test_resolved_complaints_are_not_escalated(client, db, run_job):
@@ -111,7 +124,7 @@ def test_officer_escalates_with_reason(client):
 
     assert response.status_code == 200
     assert response.json()["escalation_level"] == 1
-    # ...but cannot push it further: that is the ward rep's call
+    # ...but cannot push it further: that is the head of department's call
     again = client.post(
         f"/api/v1/staff/complaints/{complaint['id']}/escalate",
         json={"reason": "Still waiting"},
@@ -119,33 +132,39 @@ def test_officer_escalates_with_reason(client):
     )
     assert again.json()["error"]["code"] == "ALREADY_ESCALATED"
 
-    rep = staff_token(client, "wardrep.12")
-    to_mayor = client.post(
+    head = staff_token(client, "head.roads")
+    to_chief = client.post(
         f"/api/v1/staff/complaints/{complaint['id']}/escalate",
         json={"reason": "Two departments involved"},
-        headers=auth_header(rep),
+        headers=auth_header(head),
     )
-    assert to_mayor.json()["escalation_level"] == 2
+    assert to_chief.json()["escalation_level"] == 2
+    top = client.post(
+        f"/api/v1/staff/complaints/{complaint['id']}/escalate",
+        json={"reason": "Again"},
+        headers=auth_header(head),
+    )
+    assert top.json()["error"]["code"] == "ALREADY_AT_TOP"
 
 
-def test_ward_rep_escalates_straight_to_mayor(client):
+def test_head_escalates_straight_to_chief_officer(client):
     complaint = submit(client, citizen_token(client), category="pothole")  # still at officer level
-    rep = staff_token(client, "wardrep.12")
+    head = staff_token(client, "head.roads")
 
     response = client.post(
         f"/api/v1/staff/complaints/{complaint['id']}/escalate",
-        json={"reason": "Officer not responding"},
-        headers=auth_header(rep),
+        json={"reason": "Needs approval for extra budget"},
+        headers=auth_header(head),
     )
     timeline = client.get(
-        f"/api/v1/staff/complaints/{complaint['id']}/timeline", headers=auth_header(rep)
+        f"/api/v1/staff/complaints/{complaint['id']}/timeline", headers=auth_header(head)
     ).json()["items"]
 
-    assert response.json()["escalation_level"] == 2  # not 1 = "to the ward rep" themselves
-    assert timeline[-1]["note"] == "Escalated to the mayor: Officer not responding"
+    assert response.json()["escalation_level"] == 2
+    assert timeline[-1]["note"] == "Escalated to the Chief Officer: Needs approval for extra budget"
 
 
-def test_escalate_needs_reason_and_staff_role(client):
+def test_escalate_needs_reason_and_admin_role(client):
     complaint = submit(client, citizen_token(client), category="pothole")
     url = f"/api/v1/staff/complaints/{complaint['id']}/escalate"
 
@@ -155,25 +174,53 @@ def test_escalate_needs_reason_and_staff_role(client):
         ).status_code
         == 400
     )
-    assert (
-        client.post(
-            url, json={"reason": "x"}, headers=auth_header(staff_token(client, "mayor"))
-        ).status_code
-        == 403
-    )
+    for elected in ("mayor", "wardrep.12"):
+        response = client.post(
+            url, json={"reason": "x"}, headers=auth_header(staff_token(client, elected))
+        )
+        assert response.status_code == 403
+
+
+def test_elected_members_watch_but_do_not_direct_the_staff(client):
+    """KMC / Nagar Parishad rule: corporators and the mayor follow up, the administration acts."""
+    citizen = citizen_token(client)
+    complaint = submit(client, citizen, category="pothole")  # ward 12
+    base = f"/api/v1/staff/complaints/{complaint['id']}"
+    roads = staff_token(client, "officer.roads")
+    officer_id = client.get("/api/v1/auth/me", headers=auth_header(roads)).json()["id"]
+
+    for elected in ("wardrep.12", "mayor"):
+        token = auth_header(staff_token(client, elected))
+        assert client.get(base, headers=token).status_code == 200  # can see it
+        assert client.patch(base, json={"status": "in_progress"}, headers=token).status_code == 403
+        assert (
+            client.patch(base, json={"assigned_to_id": officer_id}, headers=token).status_code
+            == 403
+        )
+        assert client.post(f"{base}/remind", json={}, headers=token).status_code == 403
+        assert (
+            client.post(f"{base}/escalate", json={"reason": "x"}, headers=token).status_code == 403
+        )
+        moved = client.post(f"{base}/ward", json={"ward_id": 6, "note": "x"}, headers=token)
+        assert moved.status_code == 403
+        # ...but can add a follow-up note to the record
+        note = client.post(
+            f"{base}/comments", json={"note": "Residents asked again"}, headers=token
+        )
+        assert note.status_code == 200
 
 
 # --- reminders ---------------------------------------------------------------
 
 
-def test_ward_rep_reminds_once_per_hour(client):
+def test_head_reminds_once_per_hour(client):
     citizen = citizen_token(client)
     complaint = submit(client, citizen, category="pothole")
-    rep = staff_token(client, "wardrep.12")
+    head = staff_token(client, "head.roads")
     url = f"/api/v1/staff/complaints/{complaint['id']}/remind"
 
-    first = client.post(url, json={"note": "Please fix before Friday"}, headers=auth_header(rep))
-    second = client.post(url, json={}, headers=auth_header(rep))
+    first = client.post(url, json={"note": "Please fix before Friday"}, headers=auth_header(head))
+    second = client.post(url, json={}, headers=auth_header(head))
 
     assert first.status_code == 200
     assert second.status_code == 429

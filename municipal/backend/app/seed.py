@@ -54,7 +54,15 @@ def ward_rep_accounts() -> list[tuple[str, str, str, None, int]]:
 
 # (username, display name, role, department, ward number)
 STAFF = [
+    # The administration: Commissioner / Chief Officer → heads of department → officers
     ("admin", "Municipal Commissioner", "admin", None, None),
+    ("head.water", "Executive Engineer, Water Works", "dept_head", "water", None),
+    ("head.roads", "City Engineer", "dept_head", "roads", None),
+    ("head.waste", "Chief Sanitary Inspector", "dept_head", "waste", None),
+    ("head.electricity", "Electrical Engineer", "dept_head", "electricity", None),
+    ("head.drainage", "Executive Engineer, Drainage", "dept_head", "drainage", None),
+    ("head.health", "Medical Officer of Health", "dept_head", "health", None),
+    # Elected members: watch and follow up only
     ("mayor", "Mayor's Office", "mayor", None, None),
     ("officer.water", "Er. S. Kulkarni", "officer", "water", None),
     ("officer.roads", "Er. V. Patil", "officer", "roads", None),

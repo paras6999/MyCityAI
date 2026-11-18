@@ -88,7 +88,7 @@ class TrustOut(BaseModel):
 
 
 class ReviewOut(BaseModel):
-    """Review of a rejection by the ward rep / mayor (API.md §6.13)."""
+    """Review of a rejection by the head of department / Chief Officer (API.md §6.13)."""
 
     reason: Literal["appeal", "audit", "re_reported"]
     appeal_reason: str | None = None

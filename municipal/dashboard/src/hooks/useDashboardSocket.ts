@@ -22,12 +22,14 @@ const CLOSE_FORBIDDEN = 4403
 
 const DETAIL_BASE: Partial<Record<StaffRole, string>> = {
   officer: '/officer/complaints',
+  dept_head: '/head/complaints',
   ward_rep: '/ward/complaints',
   mayor: '/mayor/complaints',
+  admin: '/admin/complaints',
 }
 
 // Escalation level that lands in each role's inbox (API.md §2.6).
-const INBOX_LEVEL: Partial<Record<StaffRole, number>> = { ward_rep: 1, mayor: 2 }
+const INBOX_LEVEL: Partial<Record<StaffRole, number>> = { dept_head: 1, admin: 2 }
 
 interface DashboardEvent {
   event: string

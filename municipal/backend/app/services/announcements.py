@@ -32,7 +32,7 @@ def check_targeting(db: Session, user: User, target: _Targeting) -> None:
     """API.md §7: officer → own department · ward rep → own ward · city-wide → mayor/admin."""
     if target.city_wide and user.role not in ("mayor", "admin"):
         raise APIError(403, "FORBIDDEN", "Only the mayor's office can post city-wide")
-    if user.role == "officer" and target.department != user.department:
+    if user.role in ("officer", "dept_head") and target.department != user.department:
         raise APIError(403, "FORBIDDEN", "Officers can only post for their own department")
     if user.role == "ward_rep" and target.ward_ids != [user.ward_id]:
         raise APIError(403, "FORBIDDEN", "Ward representatives can only post to their own ward")
@@ -80,7 +80,7 @@ def for_ward(db: Session, ward_id: int | None, only_active: bool = True) -> list
 
 def staff_scope(stmt: Select, user: User) -> Select:
     """Officers see their department's notices, ward reps their ward's; mayor/admin see all."""
-    if user.role == "officer":
+    if user.role in ("officer", "dept_head"):
         return stmt.where(Announcement.department == user.department)
     return stmt
 
@@ -88,7 +88,7 @@ def staff_scope(stmt: Select, user: User) -> Select:
 def visible_to_staff(user: User, announcement: Announcement) -> bool:
     if user.role == "ward_rep":
         return covers_ward(announcement, user.ward_id) or announcement.author_id == user.id
-    if user.role == "officer":
+    if user.role in ("officer", "dept_head"):
         return announcement.department == user.department
     return True
 

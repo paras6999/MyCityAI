@@ -2,7 +2,7 @@ import { api } from './client'
 import type { Complaint, ListResponse } from './types'
 
 // Infrastructure insights (API.md §9): anonymous accident and congestion statistics that the
-// police system sends over the bridge. Mayor / admin: city, ward rep: own ward.
+// police system sends over the bridge. Everyone: city, ward rep: own ward; work orders: admin.
 
 export interface Hotspot {
   location_id: string

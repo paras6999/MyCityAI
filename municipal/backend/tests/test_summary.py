@@ -46,7 +46,8 @@ def test_mayor_kpis(client, db):
     assert body["avg_resolution_hours"] == 10.0
     assert body["satisfaction_avg"] == 4.0
     assert body["resolution_rate"] == 0.25
-    assert body["escalated_to_me"] == 0
+    assert body["escalated_to_me"] is None  # the mayor watches; escalations go to the admin
+    assert get(client, staff_token(client, "admin"), "/staff/summary")["escalated_to_me"] == 0
 
 
 def test_officer_kpis_are_department_only(client, db):

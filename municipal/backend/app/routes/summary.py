@@ -14,7 +14,7 @@ from app.services.complaints import staff_scope
 
 router = APIRouter(prefix="/staff/summary", tags=["summary"])
 DB = Annotated[Session, Depends(get_db)]
-Staff = Annotated[User, Depends(require_role("officer", "ward_rep", "mayor", "admin"))]
+Staff = Annotated[User, Depends(require_role("officer", "dept_head", "ward_rep", "mayor", "admin"))]
 CityWide = Annotated[User, Depends(require_role("mayor", "admin"))]
 
 

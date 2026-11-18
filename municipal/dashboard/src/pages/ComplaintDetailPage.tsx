@@ -92,7 +92,8 @@ export function ComplaintDetailPage({ backTo }: { backTo: string }) {
   const c = complaint.data
   const ward = c.location.ward_id ? wards.get(c.location.ward_id) : undefined
   const photo = mediaUrl(c.photo_url)
-  const canEdit = user?.role === 'officer' || user?.role === 'mayor' || user?.role === 'admin'
+  // The administration acts; ward reps and the mayor watch and add follow-up notes
+  const canEdit = user?.role === 'officer' || user?.role === 'dept_head' || user?.role === 'admin'
   const detailBase = location.pathname.replace(/\/\d+$/, '')
 
   return (

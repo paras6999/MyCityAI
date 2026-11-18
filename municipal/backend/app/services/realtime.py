@@ -25,7 +25,7 @@ class Viewer:
     ward_id: int | None
 
     def can_see(self, department: str | None, ward_id: int | None) -> bool:
-        if self.role == "officer":
+        if self.role in ("officer", "dept_head"):
             return department == self.department
         if self.role == "ward_rep":
             return ward_id == self.ward_id

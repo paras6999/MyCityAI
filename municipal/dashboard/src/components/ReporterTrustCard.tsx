@@ -12,11 +12,11 @@ const TONE: Record<ReporterTrust['level'], string> = {
   watch: 'bg-warning-bg text-warning',
   low: 'bg-danger-bg text-danger',
 }
-const CAN_BLOCK: Role[] = ['ward_rep', 'mayor', 'admin']
+const CAN_BLOCK: Role[] = ['dept_head', 'admin']
 
 /**
- * The reporter's trust score (only confirmed false complaints lower it) and, for ward reps /
- * mayor, blocking a citizen who keeps filing false complaints (API.md §6.13).
+ * The reporter's trust score (only confirmed false complaints lower it) and, for the head of
+ * department / chief officer, blocking a citizen who keeps filing false complaints (§6.13).
  */
 export function ReporterTrustCard({ complaint, role }: { complaint: Complaint; role?: Role }) {
   const { t } = useTranslation()

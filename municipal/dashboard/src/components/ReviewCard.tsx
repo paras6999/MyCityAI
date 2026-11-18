@@ -9,11 +9,11 @@ import type { Complaint, Role } from '../api/types'
 import { formatDateTime } from '../lib/format'
 import { useToast } from './toast/toastContext'
 
-const DECIDERS: Role[] = ['ward_rep', 'mayor', 'admin']
+const DECIDERS: Role[] = ['dept_head', 'admin']
 
 /**
  * Who rejected the complaint and, when a citizen appealed / a random check / a new report
- * questions the rejection, the ward rep's or mayor's decision (API.md §6.13).
+ * questions the rejection, the head of department's or chief officer's decision (API.md §6.13).
  */
 export function ReviewCard({ complaint, role }: { complaint: Complaint; role?: Role }) {
   const { t } = useTranslation()

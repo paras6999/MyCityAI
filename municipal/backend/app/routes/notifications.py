@@ -13,7 +13,7 @@ from app.services import notifications as service
 
 router = APIRouter(prefix="/staff/notifications", tags=["staff"])
 DB = Annotated[Session, Depends(get_db)]
-Staff = Annotated[User, Depends(require_role("officer", "ward_rep", "mayor", "admin"))]
+Staff = Annotated[User, Depends(require_role("officer", "dept_head", "ward_rep", "mayor", "admin"))]
 
 
 @router.get("", response_model=StaffNotificationList)

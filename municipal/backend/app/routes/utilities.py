@@ -28,8 +28,8 @@ from app.services.realtime import hub
 
 router = APIRouter(tags=["utilities"])
 DB = Annotated[Session, Depends(get_db)]
-Staff = Annotated[User, Depends(require_role("officer", "ward_rep", "mayor", "admin"))]
-Actor = Annotated[User, Depends(require_role("officer", "mayor", "admin"))]
+Staff = Annotated[User, Depends(require_role("officer", "dept_head", "ward_rep", "mayor", "admin"))]
+Actor = Annotated[User, Depends(require_role("officer", "dept_head", "admin"))]
 
 
 def _publish_suggestion(suggestion: AiSuggestion) -> None:

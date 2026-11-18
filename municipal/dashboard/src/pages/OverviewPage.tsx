@@ -28,11 +28,12 @@ const WardHeatmap = lazy(() =>
   import('../components/summary/WardHeatmap').then((m) => ({ default: m.WardHeatmap })),
 )
 
-export type OverviewRole = 'officer' | 'ward_rep' | 'mayor'
+export type OverviewRole = 'officer' | 'dept_head' | 'ward_rep' | 'mayor'
 
 /** Where each role's queue, escalation inbox and complaint pages live (see App.tsx). */
 const ROLE_PATHS: Record<OverviewRole, { queue: string; escalations: string; detail: string }> = {
   officer: { queue: '/officer', escalations: '/officer/escalations', detail: '/officer/complaints' },
+  dept_head: { queue: '/head', escalations: '/head/escalations', detail: '/head/complaints' },
   ward_rep: { queue: '/ward/complaints', escalations: '/ward/escalations', detail: '/ward/complaints' },
   mayor: { queue: '/mayor/complaints', escalations: '/mayor/escalations', detail: '/mayor/complaints' },
 }
@@ -58,7 +59,7 @@ export function OverviewPage({ role }: { role: OverviewRole }) {
   const departments = useQuery({
     queryKey: ['summary', 'departments'],
     queryFn: () => getDepartmentSummary(),
-    enabled: role !== 'officer',
+    enabled: !(role === 'officer' || role === 'dept_head'),
   })
   const categories = useQuery({ queryKey: ['summary', 'categories'], queryFn: () => getCategorySummary() })
   const wards = useQuery({
@@ -78,10 +79,11 @@ export function OverviewPage({ role }: { role: OverviewRole }) {
     queryFn: () => getRepStats(),
     enabled: role === 'ward_rep',
   })
+  const department = role === 'officer' || role === 'dept_head'
 
   const ward = user?.ward_id ? wardsById.get(user.ward_id) : undefined
   let scope = t('home.scopeCity')
-  if (role === 'officer' && user?.department) {
+  if (department && user?.department) {
     scope = t('home.scopeDepartment', { department: t(`departments.${user.department}`) })
   } else if (role === 'ward_rep') {
     scope = ward ? t('home.scopeWard', { number: ward.number, name: ward.name }) : '…'
@@ -89,7 +91,15 @@ export function OverviewPage({ role }: { role: OverviewRole }) {
 
   const escalations = (
     <Section
-      title={t(role === 'mayor' ? 'overview.finalEscalations' : role === 'ward_rep' ? 'overview.escalationInbox' : 'overview.escalated')}
+      title={t(
+        role === 'mayor'
+          ? 'overview.finalEscalations'
+          : role === 'dept_head'
+            ? 'overview.escalationInbox'
+            : role === 'ward_rep'
+              ? 'overview.escalatedWard'
+              : 'overview.escalated',
+      )}
       link={paths.escalations}
       linkLabel={t('overview.viewAll')}
     >
@@ -121,7 +131,7 @@ export function OverviewPage({ role }: { role: OverviewRole }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold">{t(role === 'officer' ? 'nav.performance' : `home.title.${role}`)}</h1>
+          <h1 className="text-xl font-bold">{t(department ? 'nav.performance' : `home.title.${role}`)}</h1>
           <p className="mt-1 text-sm text-muted">{scope}</p>
         </div>
         <ExportButtons excel={false} />
@@ -184,6 +194,16 @@ export function OverviewPage({ role }: { role: OverviewRole }) {
           {categoryChart}
           {escalations}
         </div>
+      )}
+
+      {role === 'dept_head' && (
+        <>
+          <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+            {escalations}
+            {categoryChart}
+          </div>
+          {officerTable}
+        </>
       )}
     </div>
   )

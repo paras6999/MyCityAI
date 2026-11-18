@@ -110,10 +110,11 @@ def satisfaction(rows: Iterable[Row]) -> tuple[float | None, int]:
 
 
 def escalated_to(role: str, r: Row) -> bool:
-    """Open complaints waiting at this role's level (ward rep sees everything above officer)."""
+    """Open complaints waiting at this role's level: head of department = level 1 and up (own
+    department), Chief Officer / Commissioner (admin) = level 2."""
     if not is_open(r):
         return False
-    if role == "ward_rep":
+    if role == "dept_head":
         return r.escalation_level >= 1
     return r.escalation_level == 2
 
@@ -139,9 +140,7 @@ def kpis(rows: list[Row], role: str) -> dict:
         "avg_resolution_hours": avg_resolution_hours(rows),
         "resolution_rate": resolution_rate(rows),
         "escalated_to_me": (
-            sum(escalated_to(role, r) for r in rows)
-            if role in ("ward_rep", "mayor", "admin")
-            else None
+            sum(escalated_to(role, r) for r in rows) if role in ("dept_head", "admin") else None
         ),
         "satisfaction_avg": rating_avg,
         "duplicates_merged": sum(1 for r in rows if r.status == "merged"),

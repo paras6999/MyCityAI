@@ -1,4 +1,5 @@
-"""Infrastructure insights (API.md §9): mayor / admin see the city, a ward rep their ward."""
+"""Infrastructure insights (API.md §9): the city for everyone, a ward rep their ward.
+Work orders from recommendations: the Chief Officer / Commissioner (admin) only."""
 
 from typing import Annotated
 
@@ -16,8 +17,9 @@ from app.services.realtime import hub
 
 router = APIRouter(prefix="/insights", tags=["insights"])
 DB = Annotated[Session, Depends(get_db)]
-Reader = Annotated[User, Depends(require_role("ward_rep", "mayor", "admin"))]
-CityWide = Annotated[User, Depends(require_role("mayor", "admin"))]
+Reader = Annotated[User, Depends(require_role("dept_head", "ward_rep", "mayor", "admin"))]
+# Work orders from recommendations go to any department: the Chief Officer / Commissioner
+CityWide = Annotated[User, Depends(require_role("admin"))]
 Period = Annotated[str | None, Query(pattern=r"^[0-9]{4}-[0-9]{2}$")]
 
 
