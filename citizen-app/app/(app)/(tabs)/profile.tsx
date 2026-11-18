@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { StyleSheet, View, Pressable } from 'react-native'
 import { useRouter, type Href } from 'expo-router'
 import Constants from 'expo-constants'
+import { authApi } from '../../../src/api/auth'
 import { usersApi } from '../../../src/api/users'
 import { ConfirmDialog } from '../../../src/components/Dialog'
 import { Screen } from '../../../src/components/Screen'
+import { useToast } from '../../../src/components/feedback'
 import { Avatar, Card, Divider, Icon, Text } from '../../../src/components/ui'
 import { useQuery } from '../../../src/hooks/useApi'
 import { LANGUAGES, useI18n } from '../../../src/i18n'
@@ -21,6 +23,8 @@ export default function ProfileScreen() {
   const router = useRouter()
   const { user, logout } = useAuth()
   const [confirmLogout, setConfirmLogout] = useState(false)
+  const [confirmClose, setConfirmClose] = useState(false)
+  const toast = useToast()
   const wards = useQuery(() => usersApi.wards().then((r) => r.items))
   const ward = wards.data?.find((w) => w.id === user?.ward_id)
   const languageLabel = LANGUAGES.find((l) => l.code === language)?.label
@@ -38,6 +42,21 @@ export default function ProfileScreen() {
   const signOut = async () => {
     setConfirmLogout(false)
     await unregisterPush()
+    await logout()
+    router.replace('/login')
+  }
+
+  // DPDP Act: the citizen can close the account; complaints stay as municipal records
+  const closeAccount = async () => {
+    setConfirmClose(false)
+    await unregisterPush()
+    try {
+      await authApi.closeAccount()
+    } catch {
+      toast.show(t('common.errorTitle'), 'danger')
+      return
+    }
+    toast.show(t('profile.closeDone'))
     await logout()
     router.replace('/login')
   }
@@ -74,12 +93,18 @@ export default function ProfileScreen() {
         <Icon name="logout" size={20} color={colors.danger} />
         <Text variant="h3" color={colors.danger}>{t('profile.logout')}</Text>
       </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('profile.closeAccount')} onPress={() => setConfirmClose(true)} hitSlop={8} style={{ alignSelf: 'center' }}>
+        <Text variant="small" color={colors.textMuted} style={{ textDecorationLine: 'underline' }}>{t('profile.closeAccount')}</Text>
+      </Pressable>
       <Text variant="caption" color={colors.textFaint} style={{ textAlign: 'center' }}>
         MyCityAI · {t('profile.version', { v: Constants.expoConfig?.version ?? '0.1.0' })}
       </Text>
 
       <ConfirmDialog visible={confirmLogout} destructive title={t('profile.logoutConfirm')} confirmLabel={t('profile.logout')} cancelLabel={t('common.cancel')}
         onCancel={() => setConfirmLogout(false)} onConfirm={signOut} />
+      <ConfirmDialog visible={confirmClose} destructive title={t('profile.closeConfirm')} body={t('profile.closeBody')}
+        confirmLabel={t('profile.closeAccount')} cancelLabel={t('common.cancel')}
+        onCancel={() => setConfirmClose(false)} onConfirm={closeAccount} />
     </Screen>
   )
 }

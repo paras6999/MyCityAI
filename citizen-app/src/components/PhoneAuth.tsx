@@ -25,6 +25,7 @@ export function PhoneAuth({ mode }: { mode: 'login' | 'register' }) {
   const [apiError, setApiError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
+  const [showPrivacy, setShowPrivacy] = useState(false)
   const register = mode === 'register'
 
   const submit = async () => {
@@ -74,6 +75,15 @@ export function PhoneAuth({ mode }: { mode: 'login' | 'register' }) {
       </View>
 
       <Button label={t('auth.sendOtp')} onPress={submit} loading={loading} />
+
+      {/* Privacy notice before the number is used (DPDP Act 2023) */}
+      <View style={{ gap: spacing.xs, alignItems: 'center' }}>
+        <Text variant="caption" color={colors.textMuted} style={{ textAlign: 'center' }}>{t('auth.privacyNote')}</Text>
+        <Pressable onPress={() => setShowPrivacy((v) => !v)} accessibilityRole="button" hitSlop={8}>
+          <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>{t('auth.privacyMore')}</Text>
+        </Pressable>
+      </View>
+      {showPrivacy ? <Banner tone="info" icon="shield-lock-outline"><Text variant="small" color={colors.primaryDark}>{t('info.privacyBody')}</Text></Banner> : null}
 
       {!register ? (
         <Pressable onPress={() => setShowHelp((v) => !v)} accessibilityRole="button" style={{ alignSelf: 'center' }}>

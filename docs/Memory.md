@@ -67,6 +67,10 @@
 - Who builds the police system in Phase 9?
 
 ## Log
+### 2026-11-19 — Privacy in the app, close account (branch `app/privacy-account`)
+- Citizen app (edited on Paras's request): privacy line + expandable notice on the sign-in screen; Profile → "Close my account" (ConfirmDialog) → `DELETE /auth/me`; DPDP-style privacy text in EN/MR/HI.
+- Backend `DELETE /auth/me`: anonymises the citizen (name, phone, ward), disables, deletes push tokens; complaints kept; audit action `account.close`.
+
 ### 2026-11-19 — RTS second appeal + register (branch `municipal/rts-appeals`)
 - Second appeal: after the head upholds, the citizen appeals once more (same endpoint); only admin decides (`review.level` 2). `fairness.appeal_stage()` gives the next level + window. No app change needed (Appeal button follows `appeal_until`).
 - `GET /staff/reports/rts-register[.csv]?month=` (`services/rts.py`): rows vs the notified limit + department summary. Dashboard "RTS Register" page for head, admin, auditor.

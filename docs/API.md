@@ -3,7 +3,7 @@
 > **This file is the agreement between the Citizen App, the Municipal Dashboard and the backends.**
 > If code and this file disagree, this file wins. Change it only through a Pull Request approved by both owners (see [Rules.md](Rules.md#3-api-contract-rules)).
 
-**Version:** 0.1.17 (draft) · **Last updated:** 2026-11-19
+**Version:** 0.1.18 (draft) · **Last updated:** 2026-11-19
 
 ---
 
@@ -349,6 +349,7 @@ A new citizen has `name: null` and `ward_id: null` — the app should ask for na
 | `PATCH` | `/auth/me` | `{ "name"?, "language"?, "ward_id"? }` → `User` (`ward_id` only for citizens; staff → `403`) |
 | `POST` | `/auth/device-token` | `{ "token": "ExponentPushToken[...]", "platform": "android" }` → `204` (Citizen App, for push — see §10.2) |
 | `DELETE` | `/auth/device-token` | same body → `204` (call on logout) |
+| `DELETE` | `/auth/me` | Citizen closes the account (DPDP Act): name, phone and ward removed, account disabled, push tokens deleted → `204`. Complaints stay as municipal records without the person's details; the same number can sign up again as a new account. Staff → `403` |
 
 JWT payload:
 ```json
@@ -973,6 +974,7 @@ Alert model:
 |---|---|---|---|
 | 0.1.0 | 2026-10-02 | First draft | — |
 | 0.1.1 | 2026-10-02 | Added `GET /wards` (§4.4), OTP/login error codes, `type` in JWT payload | Paras · *Friend: pending* |
+| 0.1.18 | 2026-11-19 | `DELETE /auth/me` (citizen closes account); app shows a privacy notice before sign-in | Paras · *Friend: pending (app changes made on Paras's request: login notice, Close my account in Profile)* |
 | 0.1.17 | 2026-11-19 | RTS: second appeal to the admin (§5.7, `appeal.level`, `review.level`); monthly RTS register (§6.17, JSON + CSV) | Paras · *Friend: pending (app: show "Second appeal" when `appeal.level` is 1 and `appeal_until` is set)* |
 | 0.1.16 | 2026-11-19 | City profiles (`GET /city`, §4.5; `CITY=kmc|kagal`): Kagal Nagar Parishad with approximate prabhags, `KGL-` numbers. Same-road suggestions and officer-decided merge (§6.16), `Complaint.road`; push for `merged` | Paras · *Friend: pending (app: city name from `EXPO_PUBLIC_CITY_NAME`)* |
 | 0.1.15 | 2026-11-19 | Audit trail (§6.15: `/audit/log`, `/audit/log.csv`, `/audit/verify`, hash-chained, append-only); role `auditor` (read-only, `shared/constants.json`); staff sign-in lockout `423 ACCOUNT_LOCKED`; ward reps / mayor can no longer dismiss AI suggestions | Paras · *Friend: pending (app unaffected)* |

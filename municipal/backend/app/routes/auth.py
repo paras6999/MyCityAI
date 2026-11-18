@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
@@ -70,6 +70,22 @@ def update_me(body: UserUpdate, user: CurrentUser, db: DB):
     db.commit()
     db.refresh(user)
     return user
+
+
+@router.delete("/me", status_code=204)
+def close_account(user: CurrentUser, db: DB):
+    """Citizen closes their account (DPDP Act 2023): name, phone and ward are removed and the
+    account is disabled. Complaints stay as municipal records, without the person's details.
+    Staff accounts are closed by an admin (403)."""
+    if user.role != "citizen":
+        raise APIError(403, "FORBIDDEN", "Staff accounts are closed by an admin")
+    db.execute(delete(DeviceToken).where(DeviceToken.user_id == user.id))
+    user.name = None
+    user.phone = None
+    user.ward_id = None
+    user.is_active = False
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.post("/device-token", status_code=204)

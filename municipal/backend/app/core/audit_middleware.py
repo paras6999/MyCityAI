@@ -57,6 +57,7 @@ ACTIONS = {
     ("POST", "/bridge/events"): "bridge.event",
     ("POST", "/bridge/stats"): "bridge.stats",
     ("PATCH", "/auth/me"): "account.update",
+    ("DELETE", "/auth/me"): "account.close",
 }
 
 

@@ -14,4 +14,6 @@ export const authApi = {
   me: () => get<User>('/auth/me'),
   updateMe: (changes: { name?: string; language?: Language; ward_id?: number | null }) =>
     patch<User>('/auth/me', changes),
+  /** Close the account: name and number are removed; complaints stay as municipal records. */
+  closeAccount: () => request<void>('DELETE', '/auth/me'),
 }

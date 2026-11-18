@@ -51,11 +51,11 @@ The Rules were notified on 13 Nov 2025; most duties (notice, rights, breach repo
 | Requirement | MyCityAI |
 |---|---|
 | Collect only what is needed | ✅ Mobile number (OTP login), optional name, the complaint, its location. No Aadhaar, bank details or contacts |
-| Clear notice in English and the local language | ✅ Public **Privacy notice** at `/privacy` (English + Marathi) · ⏳ show it in the citizen app before the first login |
+| Clear notice in English and the local language | ✅ Public **Privacy notice** at `/privacy` (English + Marathi) · ✅ shown in the citizen app before sign-in (English, Marathi, Hindi) |
 | Access by need only | ✅ Role-based scopes (officer: own department, corporator: own ward). Phone numbers are **masked** for all staff. Every view of a complaint is logged |
 | Security safeguards | ✅ HTTPS, hashed passwords (bcrypt), account lockout after 5 wrong passwords (15 min), short-lived tokens, database not reachable from the internet, data in India (§5) |
 | Breach: tell affected people and the Data Protection Board (detailed report within 72 h) | 🏛️ Incident procedure (§5) — the audit trail shows what was accessed |
-| Rights: access, correction, erasure, grievance | 🟡 Citizens see and correct their data in the app (name, language, ward) · ⏳ "Close my account" (removes name and number, keeps the complaint as a municipal record) · 🏛️ name a Grievance Officer on the privacy notice |
+| Rights: access, correction, erasure, grievance | 🟡 Citizens see and correct their data in the app (name, language, ward) · ✅ "Close my account" in the app (removes name and number, keeps the complaint as a municipal record; recorded in the audit trail) · 🏛️ name a Grievance Officer on the privacy notice |
 | Retention | 🟡 Complaints are municipal records: kept as per the record-keeping rules (🏛️ confirm the period); personal fields can be removed on request |
 | Photos of people | 🟡 Photos are of civic problems; staff are told not to publish them. ⏳ automatic blur of faces and number plates before photos are shown publicly. (Police system: never stores video/images, no face recognition — Rules.md) |
 
@@ -103,7 +103,6 @@ The Rules were notified on 13 Nov 2025; most duties (notice, rights, breach repo
 
 | # | Item | Why |
 |---|---|---|
-| 2 | Privacy notice in the citizen app before first login; "Close my account" | DPDP Act (from May 2027) |
 | 4 | Automatic face and number-plate blur on public photos | Privacy |
 | 5 | SMS OTP gateway (DLT) for production | Real citizen login |
 
