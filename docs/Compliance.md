@@ -103,8 +103,8 @@ The Rules were notified on 13 Nov 2025; most duties (notice, rights, breach repo
 
 | # | Item | Why |
 |---|---|---|
-| 4 | Automatic face and number-plate blur on public photos | Privacy |
-| 5 | SMS OTP gateway (DLT) for production | Real citizen login |
+| 1 | Automatic face and number-plate blur on public photos | Privacy |
+| 2 | SMS OTP gateway (DLT) for production | Real citizen login |
 
 ## Sources
 - Maharashtra Right to Public Services Act 2015 — [India Code](https://www.indiacode.nic.in/bitstream/123456789/19708/1/201531.pdf), [s.9](https://indiankanoon.org/doc/143361673/)
