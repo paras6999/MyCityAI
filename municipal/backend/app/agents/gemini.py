@@ -18,6 +18,7 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
+from app.core import city
 from app.core.config import get_settings
 from app.schemas.complaint import Category
 
@@ -40,7 +41,7 @@ class IssueAnalysis(BaseModel):
     )
 
 
-PROMPT = """You triage civic complaints for an Indian municipal corporation (Kolhapur).
+PROMPT = """You triage civic complaints for an Indian municipal body ({city}).
 Look at the photo and the citizen's description (may be English, Marathi or Hindi).
 
 Choose exactly one category:
@@ -118,7 +119,7 @@ def _analyze_issue(
             model=get_settings().gemini_model,
             contents=[
                 types.Part.from_bytes(data=image, mime_type=mime_type),
-                PROMPT.format(description=description or "(none)"),
+                PROMPT.format(description=description or "(none)", city=city.current().name),
             ],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
@@ -187,12 +188,12 @@ class Translations(BaseModel):
     hi: AnnouncementText = Field(description="Hindi (Devanagari script)")
 
 
-DRAFT_PROMPT = """You write public notices for Kolhapur Municipal Corporation.
+DRAFT_PROMPT = """You write public notices for {city}.
 Turn the officer's rough note into a clear, polite announcement in simple English.
 Keep every time, date, place and ward number exactly. Do not invent facts.
 Department: {department}. Officer's note: {text}"""
 
-TRANSLATE_PROMPT = """Translate this municipal announcement for citizens of Kolhapur into
+TRANSLATE_PROMPT = """Translate this municipal announcement for citizens of {town} into
 Marathi and Hindi (Devanagari). Keep numbers, times, dates and place names exact.
 Title: {title}
 Message: {message}"""
@@ -220,12 +221,18 @@ def _structured(prompt: str, schema: type[BaseModel]):
 
 def draft_announcement(text: str, department: str | None) -> AnnouncementText | None:
     return _structured(
-        DRAFT_PROMPT.format(text=text, department=department or "general"), AnnouncementText
+        DRAFT_PROMPT.format(
+            text=text, department=department or "general", city=city.current().name
+        ),
+        AnnouncementText,
     )
 
 
 def translate_announcement(title: str, message: str) -> Translations | None:
-    return _structured(TRANSLATE_PROMPT.format(title=title, message=message), Translations)
+    return _structured(
+        TRANSLATE_PROMPT.format(title=title, message=message, town=city.current().town),
+        Translations,
+    )
 
 
 def embed_text(text: str) -> list[float] | None:

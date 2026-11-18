@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app_env: str = "development"
+    # Which municipal body this deployment serves: kmc (Kolhapur) | kagal (app/core/city.py)
+    city: str = "kmc"
     database_url: str = "postgresql+psycopg://mycity:mycity@localhost:5433/mycity_municipal"
     # Browsers allowed to call the API: dashboard (Vite :5173) and the citizen app's web
     # build (Expo :8081). Comma-separated; add LAN addresses, e.g. "http://192.168.1.5:8081".

@@ -12,6 +12,7 @@ import { DepartmentTable } from '../components/summary/DepartmentTable'
 import { KpiCards } from '../components/summary/KpiCards'
 import { MonthlyChart } from '../components/summary/MonthlyChart'
 import { Section } from '../components/summary/Section'
+import { useCity } from '../hooks/useCity'
 import { useWards } from '../hooks/useWards'
 import { formatDateTime, formatPercent, wardLabel } from '../lib/format'
 
@@ -37,6 +38,7 @@ function Loading() {
  */
 export function CommissionerPage() {
   const { t } = useTranslation()
+  const { name: cityName } = useCity()
   const navigate = useNavigate()
   const { byId: wardsById } = useWards()
   // When the page was opened: the "report generated" time and the current month for the trend.
@@ -67,7 +69,7 @@ export function CommissionerPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">{t('comm.title')}</h1>
-          <p className="mt-1 text-sm text-muted">{t('comm.subtitle')}</p>
+          <p className="mt-1 text-sm text-muted">{t('comm.subtitle', { city: cityName })}</p>
           <p className="mt-1 hidden text-xs text-muted print:block">
             {t('comm.generated', { time: formatDateTime(openedAt) })}
           </p>

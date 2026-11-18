@@ -3,7 +3,7 @@
 > **This file is the agreement between the Citizen App, the Municipal Dashboard and the backends.**
 > If code and this file disagree, this file wins. Change it only through a Pull Request approved by both owners (see [Rules.md](Rules.md#3-api-contract-rules)).
 
-**Version:** 0.1.15 (draft) · **Last updated:** 2026-11-19
+**Version:** 0.1.16 (draft) · **Last updated:** 2026-11-19
 
 ---
 
@@ -369,6 +369,15 @@ Sorted by `number`. `rep_user_id` is `null` when the ward has no representative.
 
 ---
 
+### 4.5 City — *public*
+**`GET /city`** — which municipal body this deployment serves (`CITY` in the backend `.env`: `kmc` | `kagal`). One deployment = one body.
+```json
+{ "key": "kagal", "name": "Kagal Nagar Parishad", "name_mr": "कागल नगरपरिषद", "town": "Kagal", "town_mr": "कागल",
+  "code": "KGL", "kind": "council", "head_of_body": "Nagaradhyaksha", "member": "Nagarsevak",
+  "wards_official": false, "has_road_map": true, "center": [16.5776, 74.316], "zoom": 14 }
+```
+`code` is the complaint number prefix (`KGL-2026-00001`). `wards_official: false` = approximate prabhag map drawn by the team (show a notice); `GET /wards/boundaries` serves the city's map.
+
 ## 5. Citizen endpoints
 Backend file: `municipal/backend/app/routes/citizen.py` · Role: `citizen`
 
@@ -710,6 +719,14 @@ Accounts (dev seed): `wardrep.<n>` = seat 1, `wardrep.<n>.<seat>` = seats 2–4 
 Hourly values (`ts` = start of the hour, rounded down; sending the same hour again overwrites it). Max 5000 per request. Unknown code → `400 UNKNOWN_SENSOR`.
 → `{ "stored": 1, "suggestions": [78] }` — the Utilities agent checks every sensor that got data (Isolation Forest on the deviation from normal over the last 6 hours) and returns the suggestions it created or updated. Dashboards get WS `suggestion.created`.
 
+### 6.16 Same-road complaints — suggestions, the officer decides
+Each complaint gets the **road** it is on from the city's offline road map (OpenStreetMap, `app/data/<city>_roads.geojson`): nearest road within 35 m; touching ways with the same name (or both unnamed, same class) are one road. Staff `Complaint` adds `road: { "key": "osm:407439512", "name": "Bazar Line Road" } | null` (`name` null for unnamed lanes; `road` null without a road map or off the roads).
+
+| Method | Path | Roles | Body / Response |
+|---|---|---|---|
+| `GET` | `/staff/road-suggestions` | officer, dept_head (own department), admin | `{ "items": [ { "road_key", "road_name", "category", "department", "span_m": 258, "complaints": [Complaint, …] } ] }` — open complaints (`new`/`assigned`/`in_progress`/`reopened`), same category, same road, chained within 500 m; ≥ 2 per group; biggest first. Without a road map: same category within 250 m (`road_key: null`). **Nothing is merged automatically.** |
+| `POST` | `/staff/complaints/{id}/merge` | officer, dept_head, admin | `{ "complaint_ids": [2, 3], "note": "Same stretch, one patching job" }` (1–50 ids, note 3–500) → main `Complaint`. Each listed complaint becomes `merged` into `{id}` (timeline event `merged` with the note, citizen push `merged`); the main's `duplicate_count` rises and its citizens all follow it (§10.2). Errors: `400` (other department, itself, empty), `409 INVALID_STATUS_TRANSITION` (not open), `403` ward rep / mayor / auditor |
+
 ### 6.15 Audit trail (audit, RTS accountability, CERT-In logs)
 Backend files: `routes/audit.py`, `services/audit.py`, `core/audit_middleware.py` · Roles: `admin`, `auditor`.
 
@@ -938,6 +955,7 @@ Alert model:
 |---|---|---|---|
 | 0.1.0 | 2026-10-02 | First draft | — |
 | 0.1.1 | 2026-10-02 | Added `GET /wards` (§4.4), OTP/login error codes, `type` in JWT payload | Paras · *Friend: pending* |
+| 0.1.16 | 2026-11-19 | City profiles (`GET /city`, §4.5; `CITY=kmc|kagal`): Kagal Nagar Parishad with approximate prabhags, `KGL-` numbers. Same-road suggestions and officer-decided merge (§6.16), `Complaint.road`; push for `merged` | Paras · *Friend: pending (app: city name from `EXPO_PUBLIC_CITY_NAME`)* |
 | 0.1.15 | 2026-11-19 | Audit trail (§6.15: `/audit/log`, `/audit/log.csv`, `/audit/verify`, hash-chained, append-only); role `auditor` (read-only, `shared/constants.json`); staff sign-in lockout `423 ACCOUNT_LOCKED`; ward reps / mayor can no longer dismiss AI suggestions | Paras · *Friend: pending (app unaffected)* |
 | 0.1.14 | 2026-11-19 | Hierarchy follows the administration (KMC commissioner's feedback): new role `dept_head`; escalation levels 1 = `dept_head`, 2 = `admin` (`shared/constants.json`); appeals, reviews, blocking, reminders by `dept_head` / `admin`; `ward_rep` and `mayor` watch and comment only (`403` on PATCH, escalate, remind, review, block, move ward, work orders); `409 ALREADY_AT_MAYOR` → `ALREADY_AT_TOP` | Paras · *Friend: pending (app unaffected)* |
 | 0.1.13 | 2026-10-16 | Official KMC 2025 wards: `Ward` adds `seats`, `areas`, `center`, `reps`; `GET /wards/boundaries` (GeoJSON) and `/wards/locate`; complaints outside KMC limits → `400 OUTSIDE_CITY_LIMITS`; GPS accuracy ≤ 30 m; shared ward rep inbox (§6.14: `ward_check`, `rep_handled_by`, `handled` filter, move ward, `/staff/summary/reps`); timeline event `ward_changed` (`shared/constants.json`) | Paras · *Friend: pending (app: outside-city error, better GPS fix, ward names)* |

@@ -249,6 +249,8 @@ export interface Complaint {
   reporter_trust?: ReporterTrust | null
   /** GPS point vs the ward lines (API.md §6.14) */
   ward_check?: { border_distance_m: number; near_border: boolean; moved: boolean } | null
+  /** Road from the city's road map (API.md §6.16) */
+  road?: { key: string; name: string | null } | null
   /** Ward reps share one inbox: the last rep who acted */
   rep_handled_by?: { id: number; name: string | null } | null
   rep_handled_at?: string | null

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.agents.fallback import DEFAULT_SEVERITY
 from app.agents.priority import compute_priority
+from app.core import city
 from app.core.config import get_settings
 from app.core.constants import allowed_transitions, category_info, load_constants, priority_level
 from app.core.errors import APIError
@@ -27,9 +28,10 @@ from app.schemas.complaint import (
     ProofOut,
     ReporterRef,
     ReviewOut,
+    RoadRef,
     WardCheckOut,
 )
-from app.services import geo
+from app.services import geo, roads
 from app.services.media import media_url
 
 # Used only when a complaint is created without AI triage (e.g. demo seed data).
@@ -63,7 +65,7 @@ def ward_at(
     db: Session, lat: float, lng: float, accuracy_m: float | None = None
 ) -> tuple[int | None, dict | None]:
     """Ward id from the official boundaries (services/geo.py) + the `ward_check` record.
-    (None, None) outside KMC limits."""
+    (None, None) outside the city limits."""
     hit = geo.locate(lat, lng)
     if hit is None:
         return None, None
@@ -78,17 +80,17 @@ def ward_at(
 
 
 def nearest_ward_id(db: Session, lat: float, lng: float) -> int | None:
-    """Ward containing the point (official boundaries); None outside KMC limits."""
+    """Ward containing the point (ward map); None outside the city limits."""
     return ward_at(db, lat, lng)[0]
 
 
 def require_in_city(lat: float, lng: float) -> None:
-    """Citizens can only report inside Kolhapur Municipal Corporation limits."""
+    """Citizens can only report inside the limits of this deployment's municipal body."""
     if geo.locate(lat, lng) is None:
         raise APIError(
             400,
             "OUTSIDE_CITY_LIMITS",
-            "This location is outside Kolhapur Municipal Corporation limits. "
+            f"This location is outside {city.current().name} limits. "
             "Please contact the local gram panchayat or council.",
         )
 
@@ -165,9 +167,10 @@ def create_complaint(
         created_at=created,
         updated_at=created,
     )
+    roads.assign_road(complaint)
     db.add(complaint)
     db.flush()  # assigns the id used in the code
-    complaint.code = f"KMC-{created.year}-{complaint.id:05d}"
+    complaint.code = f"{city.current().code}-{created.year}-{complaint.id:05d}"
     add_event(db, complaint, "created", reporter, to_status="new")
     if ai and ai.get("model"):
         note = f"AI: {category} ({round(100 * (ai.get('category_confidence') or 0))}% confident)"
@@ -625,6 +628,7 @@ def to_staff_out(c: Complaint) -> ComplaintOut:
         review=ReviewOut(**c.review) if c.review else None,
         review_pending=c.review_pending,
         ward_check=WardCheckOut(**c.ward_check) if c.ward_check else None,
+        road=RoadRef(key=c.road_key, name=c.road_name) if c.road_key else None,
         rep_handled_by=PersonRef(id=c.rep_handled_by.id, name=c.rep_handled_by.name)
         if c.rep_handled_by
         else None,

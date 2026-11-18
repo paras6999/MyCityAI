@@ -1,17 +1,19 @@
-"""Which ward (prabhag) a GPS point is in, from the official KMC 2025 ward boundaries.
+"""Which ward (prabhag) a GPS point is in, from the ward map of this deployment's city
+(app/core/city.py).
 
-`app/data/kolhapur_wards.geojson` was digitised from the State Election Commission's final
-ward formation map and aligned to satellite imagery (about 20-40 m accurate). Plain
-point-in-polygon: 20 polygons, ~3000 vertices, no GIS library needed.
+KMC: `app/data/kolhapur_wards.geojson`, digitised from the State Election Commission's final
+ward formation map and aligned to satellite imagery (about 20-40 m accurate).
+Kagal: `app/data/kagal_wards.geojson`, APPROXIMATE prabhags drawn by the team until the council
+gives its official map. Plain point-in-polygon, no GIS library needed.
 """
 
 import json
 import math
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
 
-BOUNDARIES_FILE = Path(__file__).resolve().parent.parent / "data" / "kolhapur_wards.geojson"
+from app.core import city
+
 # A point this close outside the city line still counts (digitising error, GPS drift).
 OUTSIDE_TOLERANCE_M = 60
 EARTH_M_PER_DEG = 111_320
@@ -38,7 +40,7 @@ class WardHit:
 
 @lru_cache
 def load_shapes() -> tuple[WardShape, ...]:
-    data = json.loads(BOUNDARIES_FILE.read_text(encoding="utf-8"))
+    data = json.loads(city.current().wards_file.read_text(encoding="utf-8"))
     shapes = []
     for feature in data["features"]:
         props = feature["properties"]
@@ -61,7 +63,7 @@ def load_shapes() -> tuple[WardShape, ...]:
 @lru_cache
 def geojson() -> dict:
     """The boundaries as served by GET /wards/boundaries."""
-    return json.loads(BOUNDARIES_FILE.read_text(encoding="utf-8"))
+    return json.loads(city.current().wards_file.read_text(encoding="utf-8"))
 
 
 def _inside(lng: float, lat: float, ring) -> bool:
@@ -88,7 +90,7 @@ def _edge_distance_m(lng: float, lat: float, ring) -> float:
 
 
 def locate(lat: float, lng: float) -> WardHit | None:
-    """Ward containing the point; None when it is outside KMC limits (beyond the tolerance)."""
+    """Ward containing the point; None when it is outside the city limits (beyond the tolerance)."""
     shapes = load_shapes()
     for shape in shapes:
         x0, y0, x1, y1 = shape.bbox

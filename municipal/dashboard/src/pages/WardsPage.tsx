@@ -6,6 +6,7 @@ import { getRepStats, getWardSummary } from '../api/summary'
 import { RepTable } from '../components/summary/RepTable'
 import { RateBar, Section } from '../components/summary/Section'
 import { WardHeatmap } from '../components/summary/WardHeatmap'
+import { useCity } from '../hooks/useCity'
 import { formatPercent, rateTone, TONE_TEXT } from '../lib/format'
 
 /** Mayor / commissioner: every ward on the map plus a table, most pending first. */
@@ -14,6 +15,7 @@ export function WardsPage({ base = '/mayor' }: { base?: string }) {
   const navigate = useNavigate()
   const { data, isError } = useQuery({ queryKey: ['summary', 'wards'], queryFn: getWardSummary })
   const reps = useQuery({ queryKey: ['summary', 'reps', 'all'], queryFn: () => getRepStats() })
+  const { city } = useCity()
   const sorted = [...(data ?? [])].sort((a, b) => b.pending - a.pending || a.number - b.number)
 
   return (
@@ -22,6 +24,9 @@ export function WardsPage({ base = '/mayor' }: { base?: string }) {
         <h1 className="text-xl font-bold">{t('nav.wardHeatmap')}</h1>
         <p className="mt-1 text-sm text-muted">{t('overview.heatmapHint')}</p>
       </div>
+      {city && !city.wards_official && (
+        <p className="rounded-lg bg-warning-bg px-4 py-2.5 text-sm text-warning">{t('city.approximate')}</p>
+      )}
       {isError && <p className="rounded-lg bg-danger-bg px-4 py-3 text-sm text-danger">{t('overview.loadError')}</p>}
 
       <Section title={t('overview.heatmap')}>

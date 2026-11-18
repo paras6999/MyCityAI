@@ -182,6 +182,11 @@ class FeedbackIn(BaseModel):
     comment: str | None = Field(default=None, max_length=1000)
 
 
+class RoadRef(BaseModel):
+    key: str
+    name: str | None = None
+
+
 class ComplaintOut(BaseModel):
     """Full complaint as seen by staff (API.md §3.4)."""
 
@@ -211,6 +216,8 @@ class ComplaintOut(BaseModel):
     review_pending: bool = False
     reporter_trust: TrustOut | None = None
     ward_check: WardCheckOut | None = None
+    # Road from the city's road map (API.md §6.16); null without a road map or off the roads
+    road: RoadRef | None = None
     # Ward reps share one inbox (API.md §6.14): the last rep who acted on this complaint
     rep_handled_by: PersonRef | None = None
     rep_handled_at: AwareDatetime | None = None
@@ -301,6 +308,24 @@ class CommentCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     note: str = Field(min_length=1, max_length=1000)
+
+
+class RoadGroupOut(BaseModel):
+    """Suggested same-road group (API.md §6.16). The officer decides whether to merge."""
+
+    road_key: str | None
+    road_name: str | None
+    category: str
+    department: str
+    span_m: int
+    complaints: list[ComplaintOut]
+
+
+class MergeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    complaint_ids: list[int] = Field(min_length=1, max_length=50)
+    note: str = Field(min_length=3, max_length=500)
 
 
 class EscalateIn(BaseModel):

@@ -20,6 +20,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
+from app.core import city
 from app.core.config import get_settings
 from app.core.constants import load_constants
 from app.core.db import SessionLocal
@@ -47,7 +48,7 @@ def ward_rep_accounts() -> list[tuple[str, str, str, None, int]]:
     for shape in geo.load_shapes():
         for seat in range(1, shape.seats + 1):
             username = f"wardrep.{shape.number}" if seat == 1 else f"wardrep.{shape.number}.{seat}"
-            name = f"Prabhag {shape.number} Corporator {seat}"
+            name = f"Prabhag {shape.number} {city.current().member} {seat}"
             accounts.append((username, name, "ward_rep", None, shape.number))
     return accounts
 
@@ -55,7 +56,7 @@ def ward_rep_accounts() -> list[tuple[str, str, str, None, int]]:
 # (username, display name, role, department, ward number)
 STAFF = [
     # The administration: Commissioner / Chief Officer → heads of department → officers
-    ("admin", "Municipal Commissioner", "admin", None, None),
+    ("admin", city.current().admin_name, "admin", None, None),
     ("head.water", "Executive Engineer, Water Works", "dept_head", "water", None),
     ("head.roads", "City Engineer", "dept_head", "roads", None),
     ("head.waste", "Chief Sanitary Inspector", "dept_head", "waste", None),
@@ -65,7 +66,7 @@ STAFF = [
     # Read-only access for the Local Fund Audit / internal audit (audit trail + all records)
     ("auditor", "Auditor (read-only)", "auditor", None, None),
     # Elected members: watch and follow up only
-    ("mayor", "Mayor's Office", "mayor", None, None),
+    ("mayor", f"{city.current().head_of_body}'s Office", "mayor", None, None),
     ("officer.water", "Er. S. Kulkarni", "officer", "water", None),
     ("officer.roads", "Er. V. Patil", "officer", "roads", None),
     ("officer.waste", "R. Jadhav", "officer", "waste", None),

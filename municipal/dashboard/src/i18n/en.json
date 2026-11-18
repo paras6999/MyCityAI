@@ -13,8 +13,8 @@
   "roles": {
     "citizen": "Citizen",
     "officer": "Department Officer",
-    "ward_rep": "Corporator (Ward Representative)",
-    "mayor": "Mayor",
+    "ward_rep": "Corporator / Nagarsevak",
+    "mayor": "Mayor / Nagaradhyaksha",
     "admin": "Commissioner / Chief Officer",
     "dept_head": "Head of Department",
     "auditor": "Auditor (read-only)"
@@ -589,7 +589,7 @@
   },
   "comm": {
     "title": "Commissioner's Overview",
-    "subtitle": "Kolhapur Municipal Corporation · all prabhags and departments",
+    "subtitle": "{{city}} · all prabhags and departments",
     "generated": "Report generated {{time}}",
     "slowWards": "Prabhags with most overdue complaints",
     "slowDepartments": "Departments with most overdue work",
@@ -699,5 +699,28 @@
       "title": "Contact",
       "body": "Grievance Officer (personal data): to be named by the municipal body before launch.\nFor complaints about a civic service, use the Appeal button in the app."
     }
+  },
+  "city": {
+    "approximate": "Approximate prabhag map drawn by the MyCityAI team — replace with the official ward map of the municipal body before use."
+  },
+  "roads": {
+    "title_one": "{{count}} road with several open complaints",
+    "title_other": "{{count}} roads with several open complaints",
+    "hint": "Same problem on the same road. Review and merge them into one work order if it is one job — nothing is merged automatically.",
+    "summary_one": "{{count}} complaint · {{span}} m apart",
+    "summary_other": "{{count}} complaints · up to {{span}} m apart",
+    "unnamed": "Unnamed road",
+    "nearby": "Close together",
+    "review": "Review & merge",
+    "close": "Close",
+    "main": "Main",
+    "include": "Include",
+    "complaint": "Complaint",
+    "notePlaceholder": "Why one job? e.g. Same stretch, one resurfacing work order",
+    "merge_one": "Merge {{count}} complaint into the main one",
+    "merge_other": "Merge {{count}} complaints into the main one",
+    "merged": "Merged into {{code}}",
+    "failed": "Could not merge",
+    "road": "Road"
   }
 }

@@ -18,10 +18,10 @@ import { useAuth } from '../auth/useAuth'
 import { ExportButtons } from '../components/ExportButtons'
 import { Section } from '../components/summary/Section'
 import { useToast } from '../components/toast/toastContext'
+import { useCity } from '../hooks/useCity'
 import { useWards } from '../hooks/useWards'
 import { TONE_HEX, wardLabel } from '../lib/format'
 
-const KOLHAPUR: [number, number] = [16.703, 74.243]
 // accidents in the period → colour (same thresholds as the backend's recommendations)
 const tone = (h: Hotspot) => (h.accidents >= 10 ? 'danger' : h.accidents >= 5 ? 'warning' : 'neutral')
 
@@ -40,6 +40,7 @@ export function InsightsPage({ base }: { base: string }) {
   const toast = useToast()
   const queryClient = useQueryClient()
   const { byId: wards } = useWards()
+  const { center, zoom } = useCity()
   const canAct = user?.role === 'admin' // work orders: the commissioner / chief officer
 
   const hotspots = useQuery({ queryKey: ['insights', 'hotspots'], queryFn: getHotspots })
@@ -92,7 +93,7 @@ export function InsightsPage({ base }: { base: string }) {
             <Empty text={t('insights.noData')} />
           ) : (
             <>
-              <MapContainer center={KOLHAPUR} zoom={13} scrollWheelZoom={false} className="h-96 w-full rounded-lg">
+              <MapContainer center={center} zoom={zoom + 1} scrollWheelZoom={false} className="h-96 w-full rounded-lg">
                 <TileLayer
                   attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                   url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

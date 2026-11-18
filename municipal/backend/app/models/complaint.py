@@ -32,6 +32,9 @@ class Complaint(Base):
     lat: Mapped[float] = mapped_column(Float)
     lng: Mapped[float] = mapped_column(Float)
     address: Mapped[str | None] = mapped_column(String(255))
+    # Road it is on, from the city's road map (services/roads.py); None = no map / off-road
+    road_key: Mapped[str | None] = mapped_column(String(40), index=True)
+    road_name: Mapped[str | None] = mapped_column(String(120))
     ward_id: Mapped[int | None] = mapped_column(ForeignKey("wards.id"))
 
     # Relative to MEDIA_DIR, e.g. "complaints/4187/photo.jpg". Null for non-photo sources.

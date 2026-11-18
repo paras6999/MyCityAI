@@ -16,6 +16,7 @@ from app.routes import (
     auth,
     bridge,
     citizen,
+    city,
     complaints_staff,
     health,
     insights,
@@ -65,6 +66,7 @@ def create_app() -> FastAPI:
 
     for module in (
         health,
+        city,
         auth,
         wards,
         citizen,

@@ -4,13 +4,12 @@ import { useTranslation } from 'react-i18next'
 import { MapContainer, Polygon, TileLayer, Tooltip } from 'react-leaflet'
 
 import type { WardSummary } from '../../api/types'
+import { useCity } from '../../hooks/useCity'
 import { useWardBoundaries } from '../../hooks/useWards'
 import { formatPercent, rateTone, TONE_HEX, type Tone } from '../../lib/format'
 
-const KOLHAPUR: [number, number] = [16.703, 74.243]
-
 /**
- * Official ward boundaries (KMC 2025 prabhags), each filled by its resolution rate; more
+ * Ward boundaries of this city's prabhags, each filled by its resolution rate; more
  * pending complaints = stronger fill, overdue complaints = thick outline.
  */
 export function WardHeatmap({
@@ -24,12 +23,13 @@ export function WardHeatmap({
 }) {
   const { t } = useTranslation()
   const { byNumber } = useWardBoundaries()
+  const { center, zoom } = useCity()
   const maxPending = Math.max(1, ...wards.map((w) => w.pending))
   const legend: Tone[] = ['success', 'warning', 'danger', 'neutral']
 
   return (
     <div>
-      <MapContainer center={KOLHAPUR} zoom={12} scrollWheelZoom={false} className={`${height} w-full rounded-lg`}>
+      <MapContainer center={center} zoom={zoom} scrollWheelZoom={false} className={`${height} w-full rounded-lg`}>
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

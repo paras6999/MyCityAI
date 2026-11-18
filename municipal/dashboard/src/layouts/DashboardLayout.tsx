@@ -7,6 +7,7 @@ import type { StaffRole } from '../api/types'
 import { useAuth } from '../auth/useAuth'
 import { LanguageSwitch } from '../components/LanguageSwitch'
 import { NotificationBell } from '../components/NotificationBell'
+import { useCity } from '../hooks/useCity'
 import { useDashboardSocket } from '../hooks/useDashboardSocket'
 import { NAVIGATION } from './navigation'
 
@@ -14,6 +15,7 @@ export function DashboardLayout({ role }: { role: StaffRole }) {
   const { t } = useTranslation()
   const { user, logout } = useAuth()
   const socketStatus = useDashboardSocket(role)
+  const { name: cityName } = useCity()
 
   return (
     <div className="flex min-h-screen">
@@ -25,6 +27,7 @@ export function DashboardLayout({ role }: { role: StaffRole }) {
           <div>
             <div className="text-sm font-bold text-white">{t('app.name')}</div>
             <div className="text-[11px] text-sky-300">{t(`roles.${role}`)}</div>
+            {cityName && <div className="text-[10px] text-slate-400">{cityName}</div>}
           </div>
         </div>
 

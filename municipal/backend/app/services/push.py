@@ -31,6 +31,11 @@ STATUS_MESSAGES: dict[str, dict[str, str]] = {
         "mr": "तुमची तक्रार {code} सोडवली गेली आहे. कृपया ॲपमध्ये खात्री करा किंवा पुन्हा उघडा.",
         "hi": "आपकी शिकायत {code} हल कर दी गई है। कृपया ऐप में पुष्टि करें या फिर से खोलें।",
     },
+    "merged": {
+        "en": "Your complaint {code} was grouped with other reports of the same problem; you will get updates of the joint work.",  # noqa: E501
+        "mr": "तुमची तक्रार {code} त्याच समस्येच्या इतर तक्रारींसोबत जोडली आहे; एकत्रित कामाची माहिती तुम्हाला मिळत राहील.",  # noqa: E501
+        "hi": "आपकी शिकायत {code} उसी समस्या की अन्य शिकायतों के साथ जोड़ी गई है; संयुक्त काम की जानकारी आपको मिलती रहेगी।",  # noqa: E501
+    },
     "rejected": {
         "en": "Your complaint {code} was rejected: {note}",
         "mr": "तुमची तक्रार {code} नाकारली गेली: {note}",

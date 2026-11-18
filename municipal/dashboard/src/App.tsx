@@ -7,6 +7,7 @@ import { homePathFor } from './auth/roles'
 import { useAuth } from './auth/useAuth'
 import { FullPageSpinner } from './components/FullPageSpinner'
 import { AiSuggestions } from './components/AiSuggestions'
+import { RoadSuggestions } from './components/RoadSuggestions'
 import { DashboardLayout } from './layouts/DashboardLayout'
 import { AnnouncementsPage } from './pages/AnnouncementsPage'
 import { AuditLogPage } from './pages/AuditLogPage'
@@ -62,7 +63,12 @@ export default function App() {
             <ComplaintQueuePage
               titleKey="nav.myComplaints"
               detailBase="/officer/complaints"
-              header={<AiSuggestions />}
+              header={
+                <>
+                  <AiSuggestions />
+                  <RoadSuggestions />
+                </>
+              }
             />
           }
         />
@@ -91,7 +97,12 @@ export default function App() {
             <ComplaintQueuePage
               titleKey="nav.departmentQueue"
               detailBase="/head/complaints"
-              header={<AiSuggestions />}
+              header={
+                <>
+                  <AiSuggestions />
+                  <RoadSuggestions />
+                </>
+              }
             />
           }
         />
@@ -211,7 +222,14 @@ export default function App() {
         />
         <Route
           path="complaints"
-          element={<ComplaintQueuePage titleKey="nav.allComplaints" detailBase="/admin/complaints" wardFilter />}
+          element={
+            <ComplaintQueuePage
+              titleKey="nav.allComplaints"
+              detailBase="/admin/complaints"
+              wardFilter
+              header={<RoadSuggestions />}
+            />
+          }
         />
         <Route path="complaints/:id" element={<ComplaintDetailPage backTo="/admin/complaints" />} />
         <Route path="insights" element={<InsightsPage base="/admin" />} />

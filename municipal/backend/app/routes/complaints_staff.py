@@ -21,11 +21,13 @@ from app.schemas.complaint import (
     ComplaintOut,
     ComplaintUpdate,
     EscalateIn,
+    MergeIn,
     MoveWardIn,
     PriorityLevel,
     ProofResponse,
     RemindIn,
     ReviewDecisionIn,
+    RoadGroupOut,
     Status,
     TimelineEventOut,
     TrustOut,
@@ -33,7 +35,7 @@ from app.schemas.complaint import (
 )
 from app.schemas.user import UserOut
 from app.services import complaints as service
-from app.services import escalation, fairness, live_photo, notifications, push
+from app.services import escalation, fairness, live_photo, notifications, push, roads
 from app.services.media import media_root, mime_for, read_image, save_complaint_photo
 from app.services.realtime import hub
 
@@ -328,6 +330,39 @@ def decide_review(
     publish_update(complaint, out)
     if complaint.status != previous_status:
         notification = push.build_status_push(db, complaint, complaint.status, body.note)
+        if notification:
+            background.add_task(push.deliver, notification)
+    return out
+
+
+@router.get("/road-suggestions", response_model=ItemList[RoadGroupOut])
+def road_suggestions(db: DB, user: Editor):
+    """Open complaints of the same problem on the same road (API.md §6.16). Suggestions only:
+    the officer reviews them and merges with POST /complaints/{id}/merge."""
+    groups = roads.suggestions(db, service.staff_scope(select(Complaint), user))
+    return ItemList(
+        items=[
+            RoadGroupOut(**{**g, "complaints": [service.to_staff_out(c) for c in g["complaints"]]})
+            for g in groups
+        ]
+    )
+
+
+@router.post("/complaints/{complaint_id}/merge", response_model=ComplaintOut)
+def merge_complaints(
+    complaint_id: int, body: MergeIn, db: DB, user: Editor, background: BackgroundTasks
+):
+    """Officer's decision: the listed complaints become reports of this one (one work order)."""
+    main = service.get_for_staff(db, complaint_id, user)
+    others = [service.get_for_staff(db, cid, user) for cid in dict.fromkeys(body.complaint_ids)]
+    roads.merge(db, main, others, user, body.note.strip())
+    db.commit()
+    db.refresh(main)
+    out = service.to_staff_out(main)
+    publish_update(main, out)
+    for other in others:
+        publish_update(other, service.to_staff_out(other))
+        notification = push.build_status_push(db, other, "merged", None)
         if notification:
             background.add_task(push.deliver, notification)
     return out

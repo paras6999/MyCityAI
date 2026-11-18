@@ -67,6 +67,11 @@
 - Who builds the police system in Phase 9?
 
 ## Log
+### 2026-11-19 — Kagal Nagar Parishad + same-road merge (branch `municipal/kagal-roads`)
+- `CITY` setting (`app/core/city.py`): `kmc` (default, tests) | `kagal`. Kagal: approximate 10 prabhags x 2 seats drawn from OpenStreetMap built-up area (`app/data/kagal_wards.geojson`, marked APPROXIMATE — replace with the council's official map), 532 roads (`kagal_roads.geojson`, ODbL), `KGL-` numbers, Chief Officer / Nagaradhyaksha / Nagarsevak names. `GET /city` (public); dashboard map centre + names from it.
+- Local: separate DB `mycity_kagal` (migrated + seeded); launch config `municipal-backend-kagal`. Has 3 test potholes on Bazar Line Road (merged into KGL-2026-00001 during testing).
+- Same-road: `services/roads.py` snaps complaints to a road (35 m), `GET /staff/road-suggestions`, `POST /staff/complaints/{id}/merge` (officer decides, nothing automatic). Dashboard "Same road" panel in officer/head/admin queues. `python -m app.assign_roads` backfills. Migration 0017.
+
 ### 2026-11-19 — Audit & legal compliance (branch `municipal/audit-compliance`)
 - docs/Compliance.md: RTS Act 2015, Local Fund Audit Act 1930, DPDP Act/Rules 2025, CERT-In 2022, IT Act, RTI — what MyCityAI does, what the ULB must do (resolutions, officers, VAPT, DPA), what is left to build.
 - Audit trail (API.md §6.15): `audit_log` table, append-only (PostgreSQL trigger refuses UPDATE/DELETE/TRUNCATE), SHA-256 hash chain, `/audit/log`, `/audit/log.csv`, `/audit/verify`. Written by `core/audit_middleware.py` (all mutating requests, complaint views, refused staff requests) and `services/auth.py` (sign-ins). No bodies/passwords/OTPs stored; citizens appear with masked phone.

@@ -17,7 +17,8 @@ import { useAuth } from '../../../src/store/auth'
 import { colors, radius, shadow, spacing, toneColors } from '../../../src/theme'
 
 
-const CITY_NAME = 'Kolhapur'
+// Town shown on the home screen; set per deployment (eas.json / .env), API.md §4.5
+const CITY_NAME = process.env.EXPO_PUBLIC_CITY_NAME ?? 'Kolhapur'
 
 function useGreeting() {
   const { t } = useI18n()

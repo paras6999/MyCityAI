@@ -42,7 +42,7 @@ def list_wards(db: Annotated[Session, Depends(get_db)]) -> dict[str, list[WardOu
 
 @router.get("/boundaries")
 def ward_boundaries() -> dict:
-    """Official KMC 2025 ward boundaries as GeoJSON (public; maps in the app and dashboard).
+    """Ward boundaries of this city as GeoJSON (public; maps in the app and dashboard).
     Feature properties: number, name, seats, areas, center [lat, lng]."""
     return geo.geojson()
 
@@ -50,7 +50,7 @@ def ward_boundaries() -> dict:
 @router.get("/locate")
 def locate_point(lat: float, lng: float) -> dict:
     """Which ward a point is in (citizen app: "You are in Prabhag 12"). `ward: null` outside
-    KMC limits."""
+    the city limits."""
     hit = geo.locate(lat, lng)
     if hit is None:
         return {"ward": None, "inside_city": False}

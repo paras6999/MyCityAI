@@ -162,7 +162,7 @@ def _report_issue(db: Session, event: BridgeEventIn) -> Complaint:
     if issue is None:
         raise APIError(400, "VALIDATION_ERROR", "infra_issue needs details.issue")
     if geo.locate(event.location.lat, event.location.lng) is None:
-        raise APIError(400, "OUTSIDE_CITY_LIMITS", "This location is outside KMC limits")
+        raise APIError(400, "OUTSIDE_CITY_LIMITS", "This location is outside the city limits")
     category = ISSUE_CATEGORY[issue]
     severity = DEFAULT_SEVERITY.get(category, 50)
     summary = f"{ISSUE_TEXT[issue]} reported by the police control room"
