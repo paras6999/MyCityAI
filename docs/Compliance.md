@@ -24,9 +24,9 @@ Legend: ✅ built · 🟡 partly / configurable · 🏛️ ULB must do it · ⏳
 
 | Requirement | Source | MyCityAI |
 |---|---|---|
-| Each service has a notified time limit, a **Designated Officer**, a **First** and **Second Appellate Authority** | RTS Act s.3, s.9 | ✅ Deadline (SLA) per complaint type, configurable (`shared/constants.json`) · Designated Officer = assigned `officer` · First appeal decided by `dept_head` · ⏳ Second appeal to `admin` (today the head decides; if no head, the admin) |
+| Each service has a notified time limit, a **Designated Officer**, a **First** and **Second Appellate Authority** | RTS Act s.3, s.9 | ✅ Deadline (SLA) per complaint type, configurable (`shared/constants.json`) · Designated Officer = assigned `officer` · First appeal decided by `dept_head` · ✅ Second appeal decided by `admin` (Chief Officer / Commissioner) only |
 | Acknowledge every application with a number and date | RTS Act; DMA 2024 | ✅ Every complaint gets a unique number (`KMC-2026-01302`) and time stamp, shown to the citizen with its status timeline |
-| First appeal within 30 days of rejection or missed deadline; second appeal within 30 days of the first order | RTS Act s.9 | 🟡 Citizen appeal window is configurable (`APPEAL_DAYS`, default 7) → 🏛️ **set to 30 for RTS-notified services** · ⏳ second-appeal button in the app |
+| First appeal within 30 days of rejection or missed deadline; second appeal within 30 days of the first order | RTS Act s.9 | 🟡 Citizen appeal window is configurable (`APPEAL_DAYS`, default 7) → 🏛️ **set to 30 for RTS-notified services** · ✅ second appeal through the same Appeal button |
 | Penalty on the Designated Officer for delay without reason (₹500–5,000) | RTS Act s.10 | ✅ Evidence for it: deadline, breach time, every action with who/when (timeline + audit trail), officer-wise rejection and overturn statistics. The penalty itself is the appellate authority's decision |
 | Reasoned orders | RTS / natural justice | ✅ Rejecting needs a written reason; appeal decisions need a note; closing needs a proof photo checked by AI and the citizen's rating |
 
@@ -39,7 +39,7 @@ Legend: ✅ built · 🟡 partly / configurable · 🏛️ ULB must do it · ⏳
 | The auditor may call for **any record** and anyone's explanation | Maharashtra Local Fund Audit Act 1930 | ✅ Read-only **`auditor`** login: all complaints, timelines, proofs, department/ward statistics, the full audit trail. Cannot change anything (`403`) |
 | A reliable record of who did what, when | Audit practice; RTS accountability | ✅ **Audit trail** (API.md §6.15): every sign-in, staff action, complaint view and refused attempt with user, role, time, IP. **Append-only:** the database refuses `UPDATE` / `DELETE`; every row carries the SHA-256 of the previous row, so the **Verify integrity** button detects any change. CSV export with hashes for offline checking |
 | Complaint history cannot be rewritten | — | ✅ Complaint timeline events are only ever added; status changes go through allowed transitions only |
-| Records exported for the audit para replies | — | ✅ Excel / PDF exports of queues, department and ward reports; audit-trail CSV |
+| Records exported for the audit para replies | — | ✅ Excel / PDF exports of queues, department and ward reports; audit-trail CSV; ✅ **monthly RTS register** (received / disposed in time / late / pending / appeals per department, CSV) |
 
 🏛️ **ULB to do:** issue the `auditor` login to the Local Fund Audit team when they visit; keep the backups (§6) as municipal records.
 
@@ -103,9 +103,7 @@ The Rules were notified on 13 Nov 2025; most duties (notice, rights, breach repo
 
 | # | Item | Why |
 |---|---|---|
-| 1 | Second appeal (citizen → Commissioner / Chief Officer) | RTS s.9 |
 | 2 | Privacy notice in the citizen app before first login; "Close my account" | DPDP Act (from May 2027) |
-| 3 | Monthly RTS register export (received / disposed / pending / beyond time limit, per Designated Officer) | RTS reporting, audit paras |
 | 4 | Automatic face and number-plate blur on public photos | Privacy |
 | 5 | SMS OTP gateway (DLT) for production | Real citizen login |
 

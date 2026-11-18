@@ -47,10 +47,21 @@ def request_review(
     *,
     appeal_reason: str | None = None,
     related_code: str | None = None,
+    level: int = 1,
 ) -> None:
-    """Put a rejected / appealed complaint in front of the ward rep. Caller commits."""
-    appealed_before = (complaint.review or {}).get("appealed", False)
+    """Put a rejected / appealed complaint in front of the deciders. Caller commits.
+    Level 1 = head of department (first appellate authority), level 2 = Chief Officer /
+    Commissioner (second appellate authority, RTS Act 2015 s.9)."""
+    previous = complaint.review or {}
+    appealed_before = previous.get("appealed", False)
     complaint.review = {
+        "level": level,
+        # the first appeal's decision stays on record when the citizen appeals again
+        "first_appeal": (
+            {k: previous.get(k) for k in ("appeal_reason", "decision", "decided_at", "note")}
+            if level == 2
+            else None
+        ),
         "reason": reason,  # appeal | audit | re_reported
         "appealed": appealed_before or reason == "appeal",  # one appeal per rejection
         "appeal_reason": appeal_reason,
@@ -63,13 +74,17 @@ def request_review(
     }
     complaint.review_pending = True
     why = {
-        "appeal": f"Citizen appealed the rejection: {appeal_reason}",
+        "appeal": (
+            f"Second appeal to the Chief Officer: {appeal_reason}"
+            if level == 2
+            else f"Citizen appealed the rejection: {appeal_reason}"
+        ),
         "audit": "Random check of a rejection",
         "re_reported": f"Reported again after rejection ({related_code})",
     }[reason]
     if reason != "appeal":  # the appeal itself is already on the timeline
         add_event(db, complaint, "review_requested", note=why)
-    notifications.notify_review_request(db, complaint, reason, why)
+    notifications.notify_review_request(db, complaint, reason, why, level)
 
 
 def on_rejected(db: Session, complaint: Complaint, actor: User) -> None:
@@ -118,22 +133,42 @@ def _merge_rereport(db: Session, original: Complaint, review: dict) -> None:
 
 
 def appeal(db: Session, complaint: Complaint, citizen: User, reason: str) -> None:
-    """Citizen challenges a rejection; it goes to the ward rep, not back to the officer."""
+    """Citizen challenges a rejection (RTS Act 2015 s.9). First appeal: the head of department.
+    If the head upholds it, one second appeal: the Chief Officer / Commissioner. Never back to
+    the officer who rejected it."""
     if complaint.reporter_id != citizen.id:
         raise APIError(403, "FORBIDDEN", "Only the citizen who reported this can appeal")
     if complaint.status != "rejected":
         raise APIError(
             409, "INVALID_STATUS_TRANSITION", "Only a rejected complaint can be appealed"
         )
-    if (complaint.review or {}).get("appealed"):
-        raise APIError(409, "ALREADY_APPEALED", "This complaint was already appealed once")
+    level, since = appeal_stage(complaint)
+    if level is None:
+        raise APIError(409, "ALREADY_APPEALED", "Both appeals have already been used")
     days = get_settings().appeal_days
-    if complaint.rejected_at and _now() - _aware(complaint.rejected_at) > timedelta(days=days):
+    if since and _now() - _aware(since) > timedelta(days=days):
         raise APIError(409, "APPEAL_WINDOW_CLOSED", f"Appeals are possible for {days} days")
     _transition(db, complaint, citizen, "appealed", None)
-    add_event(db, complaint, "appealed", citizen, note=reason)
-    request_review(db, complaint, "appeal", appeal_reason=reason)
+    prefix = "Second appeal: " if level == 2 else ""
+    add_event(db, complaint, "appealed", citizen, note=f"{prefix}{reason}")
+    request_review(db, complaint, "appeal", appeal_reason=reason, level=level)
     complaint.updated_at = _now()
+
+
+def appeal_stage(complaint: Complaint):
+    """(next appeal level, window start) for a rejected complaint; (None, None) when no appeal
+    is left. 1 = first appeal from the rejection, 2 = second appeal after the first was upheld."""
+    review = complaint.review or {}
+    if not review.get("appealed"):
+        return 1, complaint.rejected_at
+    if (
+        review.get("reason") == "appeal"
+        and review.get("level", 1) == 1
+        and review.get("decision") == "upheld"
+    ):
+        decided = review.get("decided_at")
+        return 2, datetime.fromisoformat(decided) if decided else None
+    return None, None
 
 
 def decide(db: Session, complaint: Complaint, actor: User, decision: str, note: str) -> None:
@@ -146,6 +181,10 @@ def decide(db: Session, complaint: Complaint, actor: User, decision: str, note: 
     if not is_pending(complaint):
         raise APIError(409, "NO_PENDING_REVIEW", "There is nothing to review for this complaint")
     review = complaint.review
+    if review.get("level", 1) == 2 and actor.role != "admin":
+        raise APIError(
+            403, "FORBIDDEN", "A second appeal is decided by the Chief Officer / Commissioner"
+        )
     now = _now()
     complaint.review = {
         **review,
@@ -163,11 +202,16 @@ def decide(db: Session, complaint: Complaint, actor: User, decision: str, note: 
         complaint.sla_due_at = now + timedelta(hours=complaint.sla_hours)
         complaint.sla_breached_at = None
         if is_appeal:
-            add_event(db, complaint, "review_decided", actor, note=f"Appeal accepted: {note}")
+            label = "Second appeal" if review.get("level", 1) == 2 else "Appeal"
+            add_event(db, complaint, "review_decided", actor, note=f"{label} accepted: {note}")
         _merge_rereport(db, complaint, review)
     elif is_appeal:
         _transition(db, complaint, actor, "rejected", None)
-        add_event(db, complaint, "review_decided", actor, note=f"Appeal rejected: {note}")
+        if review.get("level", 1) == 2:
+            text = f"Second appeal rejected by the Chief Officer (final): {note}"
+        else:
+            text = f"Appeal rejected: {note}. You can appeal once more to the Chief Officer."
+        add_event(db, complaint, "review_decided", actor, note=text)
     else:  # audit / re-report upheld: internal, the citizen already saw the rejection
         add_event(db, complaint, "comment", actor, note=f"Rejection checked and upheld: {note}")
     complaint.updated_at = now

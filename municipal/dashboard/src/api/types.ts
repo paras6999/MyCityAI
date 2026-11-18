@@ -261,6 +261,8 @@ export interface Complaint {
 /** API.md §6.13 — second look at a rejection */
 export interface Review {
   reason: 'appeal' | 'audit' | 're_reported'
+  /** 1 = first appeal / review (head of department), 2 = second appeal (Chief Officer) */
+  level?: number
   appeal_reason: string | null
   related_code: string | null
   requested_at: string

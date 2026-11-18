@@ -102,22 +102,52 @@ def test_citizen_appeal_goes_to_head_of_department_and_overturn_reopens(client):
     assert citizen_view(client, token, complaint["id"])["appeal"]["status"] == "accepted"
 
 
-def test_upheld_appeal_returns_to_rejected_and_only_once(client):
+def test_upheld_appeal_allows_one_second_appeal_to_the_chief_officer(client):
+    """RTS Act 2015 s.9: first appeal to the head of department, second to the Chief Officer."""
     token = citizen_token(client)
     complaint = submit(client, token, category="pothole")
     reject(client, complaint["id"])
     appeal(client, token, complaint["id"])
 
     assert decide(client, complaint["id"], "upheld").json()["status"] == "rejected"
+    first = citizen_view(client, token, complaint["id"])
+    assert first["appeal"]["status"] == "rejected" and first["appeal"]["level"] == 1
+    assert first["appeal_until"] is not None  # the second appeal is open
+
+    second = appeal(client, token, complaint["id"], reason="The road is public, see the map")
+    assert second.json()["status"] == "appealed"
+    assert bell(client, "admin")["items"][0]["type"] == "appeal"
+    # the head of department cannot decide a second appeal
+    head = decide(client, complaint["id"], "overturned")
+    assert head.status_code == 403
+    detail = client.get(
+        f"/api/v1/staff/complaints/{complaint['id']}", headers=staff(client, "admin")
+    ).json()
+    assert detail["review"]["level"] == 2
+    final = decide(client, complaint["id"], "upheld", username="admin")
+    assert final.json()["status"] == "rejected"
     assert appeal(client, token, complaint["id"]).json()["error"]["code"] == "ALREADY_APPEALED"
-    assert citizen_view(client, token, complaint["id"])["appeal"]["status"] == "rejected"
+    view = citizen_view(client, token, complaint["id"])
+    assert view["appeal"]["level"] == 2 and view["appeal_until"] is None
 
     timeline = client.get(
         f"/api/v1/citizen/complaints/{complaint['id']}/timeline", headers=auth_header(token)
     ).json()["items"]
     types = [e["type"] for e in timeline]
-    assert "appealed" in types and "review_decided" in types
+    assert types.count("appealed") == 2 and types.count("review_decided") == 2
     assert "review_requested" not in types
+
+
+def test_second_appeal_accepted_reopens(client):
+    token = citizen_token(client)
+    complaint = submit(client, token, category="pothole")
+    reject(client, complaint["id"])
+    appeal(client, token, complaint["id"])
+    decide(client, complaint["id"], "upheld")
+    appeal(client, token, complaint["id"], reason="Please send someone to check")
+
+    out = decide(client, complaint["id"], "overturned", username="admin").json()
+    assert out["status"] == "reopened"
 
 
 def test_appeal_rules(client, db):
@@ -278,3 +308,54 @@ def test_low_trust_reporter_gets_lower_priority_even_after_rescoring(client, db)
     assert low["priority_level"] in ("low", "medium")
     rescore(stored)
     assert stored.priority_score < db.get(Complaint, normal["id"]).priority_score
+
+
+def test_rts_register_counts_time_limits_and_appeals(client, db):
+    from datetime import UTC, datetime
+
+    token = citizen_token(client)
+    late = submit(client, token, category="pothole")
+    rejected = submit(client, citizen_token(client, "+919822222222"), category="garbage")
+    reject(client, rejected["id"], username="officer.waste")
+    stored = db.get(Complaint, late["id"])
+    stored.created_at = stored.created_at - timedelta(days=5)  # well past its limit, still open
+    db.commit()
+
+    month = datetime.now(UTC).astimezone().strftime("%Y-%m")
+    admin = staff(client, "admin")
+    body = client.get(
+        "/api/v1/staff/reports/rts-register", params={"month": month}, headers=admin
+    ).json()
+    rows = {r["code"]: r for r in body["items"]}
+    if late["code"] in rows:  # unless the 5 days moved it into last month
+        assert rows[late["code"]]["within_time_limit"] is False
+        assert rows[late["code"]]["delay_hours"] > 0
+    assert rows[rejected["code"]]["outcome"] == "rejected"
+    assert rows[rejected["code"]]["within_time_limit"] is True
+    waste = next(s for s in body["summary"] if s["department"] == "waste")
+    assert waste["rejected"] == 1 and waste["disposed_in_time"] == 1
+
+    roads_only = client.get(
+        "/api/v1/staff/reports/rts-register",
+        params={"month": month},
+        headers=staff(client, "officer.roads"),
+    ).json()
+    assert {r["department"] for r in roads_only["items"]} <= {"roads"}
+    csv_file = client.get(
+        "/api/v1/staff/reports/rts-register.csv", params={"month": month}, headers=admin
+    )
+    assert "within_time_limit" in csv_file.text
+    assert (
+        client.get(
+            "/api/v1/staff/reports/rts-register",
+            params={"month": month},
+            headers=staff(client, "mayor"),
+        ).status_code
+        == 403
+    )
+    assert (
+        client.get(
+            "/api/v1/staff/reports/rts-register", params={"month": "2026-13"}, headers=admin
+        ).status_code
+        == 400
+    )

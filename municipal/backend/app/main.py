@@ -21,6 +21,7 @@ from app.routes import (
     health,
     insights,
     notifications,
+    reports,
     stats,
     summary,
     utilities,
@@ -78,6 +79,7 @@ def create_app() -> FastAPI:
         notifications,
         bridge,
         insights,
+        reports,
         audit,
     ):
         app.include_router(module.router, prefix=API_PREFIX)

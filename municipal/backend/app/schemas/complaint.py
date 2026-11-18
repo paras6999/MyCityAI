@@ -90,7 +90,11 @@ class TrustOut(BaseModel):
 class ReviewOut(BaseModel):
     """Review of a rejection by the head of department / Chief Officer (API.md §6.13)."""
 
+    model_config = ConfigDict(extra="ignore")
+
     reason: Literal["appeal", "audit", "re_reported"]
+    # 1 = first appeal / review (head of department), 2 = second appeal (Chief Officer)
+    level: int = 1
     appeal_reason: str | None = None
     related_code: str | None = None
     requested_at: AwareDatetime
@@ -103,6 +107,8 @@ class CitizenAppealOut(BaseModel):
     reason: str
     status: Literal["pending", "accepted", "rejected"]
     note: str | None = None
+    # 1 = first appeal (head of department), 2 = second appeal (Chief Officer / Commissioner)
+    level: int = 1
 
 
 class AppealIn(BaseModel):

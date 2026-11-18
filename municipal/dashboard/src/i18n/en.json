@@ -53,7 +53,8 @@
     "commissionerView": "Commissioner's View",
     "departmentQueue": "Department Queue",
     "escalationInbox": "Escalation Inbox",
-    "auditTrail": "Audit Trail"
+    "auditTrail": "Audit Trail",
+    "rtsRegister": "RTS Register"
   },
   "home": {
     "title": {
@@ -509,7 +510,8 @@
     "done": {
       "upheld": "Rejection upheld",
       "overturned": "Complaint reopened"
-    }
+    },
+    "secondAppeal": "Second appeal — Chief Officer decides"
   },
   "trust": {
     "badge": "Trust {{score}}",
@@ -722,5 +724,43 @@
     "merged": "Merged into {{code}}",
     "failed": "Could not merge",
     "road": "Road"
+  },
+  "rts": {
+    "subtitle": "Right to Public Services register: every complaint received in the month against its notified time limit, with escalations and appeals. Merged reports count under their main complaint.",
+    "month": "Month",
+    "csv": "Download CSV",
+    "summary": "Summary by department",
+    "register": "Register ({{count}} complaints)",
+    "empty": "No complaints received in this month.",
+    "appealsCell": "{{first}} first · {{second}} second · {{accepted}} accepted",
+    "appealLevel": "Appeal {{level}}",
+    "yes": "Yes",
+    "no": "No",
+    "outcome": {
+      "resolved": "Resolved",
+      "rejected": "Rejected",
+      "pending": "Pending"
+    },
+    "col": {
+      "department": "Department",
+      "received": "Received",
+      "inTime": "Disposed in time",
+      "late": "Disposed late",
+      "pending": "Pending (in time)",
+      "pendingLate": "Pending (late)",
+      "rejected": "Rejected",
+      "appeals": "Appeals",
+      "rate": "In-time rate",
+      "code": "No.",
+      "receivedAt": "Received",
+      "service": "Service",
+      "officer": "Designated officer",
+      "limit": "Time limit",
+      "outcome": "Outcome",
+      "disposedAt": "Disposed",
+      "withinLimit": "Within limit",
+      "delay": "Delay",
+      "appeal": "Appeal"
+    }
   }
 }

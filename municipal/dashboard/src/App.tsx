@@ -18,6 +18,7 @@ import { LoginPage } from './pages/LoginPage'
 import { OverviewPage } from './pages/OverviewPage'
 import { PrivacyPage } from './pages/PrivacyPage'
 import { PublicStatsPage } from './pages/PublicStatsPage'
+import { RtsRegisterPage } from './pages/RtsRegisterPage'
 import { UtilitiesPage } from './pages/UtilitiesPage'
 
 // The detail page pulls in the map library, so it is loaded only when opened.
@@ -135,6 +136,7 @@ export default function App() {
         <Route path="utilities" element={<UtilitiesPage />} />
         <Route path="announcements" element={<AnnouncementsPage />} />
         <Route path="insights" element={<InsightsPage base="/head" />} />
+        <Route path="rts" element={<RtsRegisterPage />} />
       </Route>
 
       <Route path="/ward" element={<RoleSection role="ward_rep" />}>
@@ -234,6 +236,7 @@ export default function App() {
         <Route path="complaints/:id" element={<ComplaintDetailPage backTo="/admin/complaints" />} />
         <Route path="insights" element={<InsightsPage base="/admin" />} />
         <Route path="audit" element={<AuditLogPage />} />
+        <Route path="rts" element={<RtsRegisterPage />} />
       </Route>
 
       <Route path="/audit" element={<RoleSection role="auditor" />}>
@@ -245,6 +248,7 @@ export default function App() {
         <Route path="complaints/:id" element={<ComplaintDetailPage backTo="/audit/complaints" />} />
         <Route path="departments" element={<DepartmentsPage />} />
         <Route path="wards" element={<WardsPage base="/audit" />} />
+        <Route path="rts" element={<RtsRegisterPage />} />
       </Route>
 
       <Route path="*" element={<HomeRedirect />} />

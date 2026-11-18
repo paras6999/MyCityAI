@@ -687,9 +687,15 @@ def to_citizen_out(c: Complaint) -> CitizenComplaintOut:
 
 
 def _appeal_until(c: Complaint) -> datetime | None:
-    if c.status != "rejected" or c.rejected_at is None or (c.review or {}).get("appealed"):
+    """Until when the citizen can appeal (first or second appeal), else None."""
+    from app.services.fairness import appeal_stage
+
+    if c.status != "rejected":
         return None
-    until = _aware(c.rejected_at) + timedelta(days=get_settings().appeal_days)
+    level, since = appeal_stage(c)
+    if level is None or since is None:
+        return None
+    until = _aware(since) + timedelta(days=get_settings().appeal_days)
     return until if until > _now() else None
 
 
@@ -699,7 +705,12 @@ def _citizen_appeal(c: Complaint) -> CitizenAppealOut | None:
         return None
     decision = review.get("decision") if review.get("reason") == "appeal" else None
     status = {"upheld": "rejected", "overturned": "accepted"}.get(decision, "pending")
-    return CitizenAppealOut(reason=review["appeal_reason"], status=status, note=review.get("note"))
+    return CitizenAppealOut(
+        reason=review["appeal_reason"],
+        status=status,
+        note=review.get("note"),
+        level=review.get("level", 1),
+    )
 
 
 def move_ward(db: Session, complaint: Complaint, actor: User, ward_id: int, note: str) -> None:

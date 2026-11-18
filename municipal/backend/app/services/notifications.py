@@ -111,9 +111,13 @@ def notify_escalation(db: Session, complaint: Complaint, actor: User | None, not
     return count
 
 
-def notify_review_request(db: Session, complaint: Complaint, reason: str, why: str) -> int:
-    """The head(s) of the department decide reviews; without one, the Chief Officer (admin)."""
-    deciders = _heads(db, complaint) or _active(db, User.role == "admin")
+def notify_review_request(
+    db: Session, complaint: Complaint, reason: str, why: str, level: int = 1
+) -> int:
+    """The head(s) of the department decide reviews (without one, the Chief Officer); second
+    appeals go to the Chief Officer / Commissioner (admin) only."""
+    admins = _active(db, User.role == "admin")
+    deciders = admins if level == 2 else (_heads(db, complaint) or admins)
     kind = "appeal" if reason == "appeal" else "review"
     title = {
         "appeal": f"Appeal to decide: {_label(complaint)}",

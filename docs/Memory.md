@@ -67,6 +67,10 @@
 - Who builds the police system in Phase 9?
 
 ## Log
+### 2026-11-19 — RTS second appeal + register (branch `municipal/rts-appeals`)
+- Second appeal: after the head upholds, the citizen appeals once more (same endpoint); only admin decides (`review.level` 2). `fairness.appeal_stage()` gives the next level + window. No app change needed (Appeal button follows `appeal_until`).
+- `GET /staff/reports/rts-register[.csv]?month=` (`services/rts.py`): rows vs the notified limit + department summary. Dashboard "RTS Register" page for head, admin, auditor.
+
 ### 2026-11-19 — Kagal Nagar Parishad + same-road merge (branch `municipal/kagal-roads`)
 - `CITY` setting (`app/core/city.py`): `kmc` (default, tests) | `kagal`. Kagal: approximate 10 prabhags x 2 seats drawn from OpenStreetMap built-up area (`app/data/kagal_wards.geojson`, marked APPROXIMATE — replace with the council's official map), 532 roads (`kagal_roads.geojson`, ODbL), `KGL-` numbers, Chief Officer / Nagaradhyaksha / Nagarsevak names. `GET /city` (public); dashboard map centre + names from it.
 - Local: separate DB `mycity_kagal` (migrated + seeded); launch config `municipal-backend-kagal`. Has 3 test potholes on Bazar Line Road (merged into KGL-2026-00001 during testing).

@@ -21,7 +21,12 @@ export function ReviewCard({ complaint, role }: { complaint: Complaint; role?: R
   const toast = useToast()
   const [error, setError] = useState<string | null>(null)
   const review = complaint.review
-  const canDecide = !!complaint.review_pending && !!role && DECIDERS.includes(role)
+  // a second appeal (RTS) is decided by the chief officer / commissioner only
+  const canDecide =
+    !!complaint.review_pending &&
+    !!role &&
+    DECIDERS.includes(role) &&
+    !(complaint.review?.level === 2 && role !== 'admin')
 
   const decide = useMutation({
     mutationFn: (body: { decision: 'upheld' | 'overturned'; note: string }) =>
@@ -59,6 +64,11 @@ export function ReviewCard({ complaint, role }: { complaint: Complaint; role?: R
         >
           <div className="font-semibold">
             {t(`review.reason.${review.reason}`, { code: review.related_code ?? '' })}
+            {review.level === 2 && (
+              <span className="ml-2 rounded-full bg-danger-bg px-2 py-0.5 text-xs font-semibold text-danger">
+                {t('review.secondAppeal')}
+              </span>
+            )}
           </div>
           {review.appeal_reason && <p className="mt-1">“{review.appeal_reason}”</p>}
           <div className="mt-1 text-xs text-muted">{formatDateTime(review.requested_at)}</div>

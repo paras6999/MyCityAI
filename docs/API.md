@@ -3,7 +3,7 @@
 > **This file is the agreement between the Citizen App, the Municipal Dashboard and the backends.**
 > If code and this file disagree, this file wins. Change it only through a Pull Request approved by both owners (see [Rules.md](Rules.md#3-api-contract-rules)).
 
-**Version:** 0.1.16 (draft) · **Last updated:** 2026-11-19
+**Version:** 0.1.17 (draft) · **Last updated:** 2026-11-19
 
 ---
 
@@ -464,7 +464,7 @@ Limitation: a modified app could fake these fields; tamper-proofing needs device
 ```json
 { "reason": "The pole has a KMC number plate, it is a corporation light" }
 ```
-`reason`: 5–500 chars. → `200` `CitizenComplaint` with `status: "appealed"`. The **head of the department** (else the admin) decides — never the officer who rejected it. The citizen gets the usual status push when it is decided: `reopened` (appeal accepted, new SLA) or back to `rejected` (appeal upheld, with the reason in the timeline).
+`reason`: 5–500 chars. → `200` `CitizenComplaint` with `status: "appealed"`. The **head of the department** (else the admin) decides — never the officer who rejected it. **Second appeal (RTS Act 2015 s.9):** if the head upholds the rejection, the citizen can appeal once more (same endpoint, again within `APPEAL_DAYS` of that decision — `appeal_until` is set again); only the `admin` (Chief Officer / Commissioner) decides it (`dept_head` → `403`). After that, `409 ALREADY_APPEALED`. `appeal.level`: `1` | `2`; staff `review.level` the same. The citizen gets the usual status push when it is decided: `reopened` (appeal accepted, new SLA) or back to `rejected` (appeal upheld, with the reason in the timeline).
 Errors: `409 INVALID_STATUS_TRANSITION` (not rejected), `409 ALREADY_APPEALED`, `409 APPEAL_WINDOW_CLOSED`, `404` (not your complaint).
 
 New optional `CitizenComplaint` fields:
@@ -727,6 +727,24 @@ Each complaint gets the **road** it is on from the city's offline road map (Open
 | `GET` | `/staff/road-suggestions` | officer, dept_head (own department), admin | `{ "items": [ { "road_key", "road_name", "category", "department", "span_m": 258, "complaints": [Complaint, …] } ] }` — open complaints (`new`/`assigned`/`in_progress`/`reopened`), same category, same road, chained within 500 m; ≥ 2 per group; biggest first. Without a road map: same category within 250 m (`road_key: null`). **Nothing is merged automatically.** |
 | `POST` | `/staff/complaints/{id}/merge` | officer, dept_head, admin | `{ "complaint_ids": [2, 3], "note": "Same stretch, one patching job" }` (1–50 ids, note 3–500) → main `Complaint`. Each listed complaint becomes `merged` into `{id}` (timeline event `merged` with the note, citizen push `merged`); the main's `duplicate_count` rises and its citizens all follow it (§10.2). Errors: `400` (other department, itself, empty), `409 INVALID_STATUS_TRANSITION` (not open), `403` ward rep / mayor / auditor |
 
+### 6.17 RTS register (Right to Public Services)
+| Method | Path | Roles |
+|---|---|---|
+| `GET` | `/staff/reports/rts-register?month=2026-11` | officer, dept_head (own department), admin, auditor |
+| `GET` | `/staff/reports/rts-register.csv?month=2026-11` | same; CSV (UTF-8 BOM), register rows then the department summary |
+
+Every complaint **received** in the month (Indian calendar), merged reports excluded (they count under their main complaint):
+```json
+{ "month": "2026-11", "generated_at": "…",
+  "summary": [ { "department": "roads", "received": 12, "disposed_in_time": 7, "disposed_late": 2, "pending_in_time": 2,
+                 "pending_late": 1, "rejected": 1, "first_appeals": 1, "second_appeals": 0, "appeals_accepted": 0, "in_time_rate": 0.778 } ],
+  "items": [ { "code": "KGL-2026-00001", "received_at": "…", "category": "pothole", "department": "roads", "ward": 7,
+               "designated_officer": "Er. V. Patil", "time_limit_hours": 48, "due_at": "…", "outcome": "pending",
+               "disposed_at": null, "within_time_limit": true, "hours_taken": 20.5, "delay_hours": 0,
+               "escalation_level": 0, "reports": 3, "appeal_level": 0, "appeal_decision": null } ] }
+```
+`due_at` = received + the notified limit (`sla_hours`), before any escalation extension. Disposed = resolved/closed (`resolved_at`) or rejected (`rejected_at`); pending rows are judged against now. `400` for a bad month.
+
 ### 6.15 Audit trail (audit, RTS accountability, CERT-In logs)
 Backend files: `routes/audit.py`, `services/audit.py`, `core/audit_middleware.py` · Roles: `admin`, `auditor`.
 
@@ -955,6 +973,7 @@ Alert model:
 |---|---|---|---|
 | 0.1.0 | 2026-10-02 | First draft | — |
 | 0.1.1 | 2026-10-02 | Added `GET /wards` (§4.4), OTP/login error codes, `type` in JWT payload | Paras · *Friend: pending* |
+| 0.1.17 | 2026-11-19 | RTS: second appeal to the admin (§5.7, `appeal.level`, `review.level`); monthly RTS register (§6.17, JSON + CSV) | Paras · *Friend: pending (app: show "Second appeal" when `appeal.level` is 1 and `appeal_until` is set)* |
 | 0.1.16 | 2026-11-19 | City profiles (`GET /city`, §4.5; `CITY=kmc|kagal`): Kagal Nagar Parishad with approximate prabhags, `KGL-` numbers. Same-road suggestions and officer-decided merge (§6.16), `Complaint.road`; push for `merged` | Paras · *Friend: pending (app: city name from `EXPO_PUBLIC_CITY_NAME`)* |
 | 0.1.15 | 2026-11-19 | Audit trail (§6.15: `/audit/log`, `/audit/log.csv`, `/audit/verify`, hash-chained, append-only); role `auditor` (read-only, `shared/constants.json`); staff sign-in lockout `423 ACCOUNT_LOCKED`; ward reps / mayor can no longer dismiss AI suggestions | Paras · *Friend: pending (app unaffected)* |
 | 0.1.14 | 2026-11-19 | Hierarchy follows the administration (KMC commissioner's feedback): new role `dept_head`; escalation levels 1 = `dept_head`, 2 = `admin` (`shared/constants.json`); appeals, reviews, blocking, reminders by `dept_head` / `admin`; `ward_rep` and `mayor` watch and comment only (`403` on PATCH, escalate, remind, review, block, move ward, work orders); `409 ALREADY_AT_MAYOR` → `ALREADY_AT_TOP` | Paras · *Friend: pending (app unaffected)* |
