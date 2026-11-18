@@ -67,6 +67,13 @@
 - Who builds the police system in Phase 9?
 
 ## Log
+### 2026-11-19 — Audit & legal compliance (branch `municipal/audit-compliance`)
+- docs/Compliance.md: RTS Act 2015, Local Fund Audit Act 1930, DPDP Act/Rules 2025, CERT-In 2022, IT Act, RTI — what MyCityAI does, what the ULB must do (resolutions, officers, VAPT, DPA), what is left to build.
+- Audit trail (API.md §6.15): `audit_log` table, append-only (PostgreSQL trigger refuses UPDATE/DELETE/TRUNCATE), SHA-256 hash chain, `/audit/log`, `/audit/log.csv`, `/audit/verify`. Written by `core/audit_middleware.py` (all mutating requests, complaint views, refused staff requests) and `services/auth.py` (sign-ins). No bodies/passwords/OTPs stored; citizens appear with masked phone.
+- Role `auditor` (read-only everything, seed user `auditor`); staff lockout after 5 wrong passwords for 15 min (`423 ACCOUNT_LOCKED`); ward reps / mayor can no longer dismiss AI suggestions. Migration 0016.
+- Dashboard: Audit Trail page (admin + auditor, verify button, CSV), `/audit` section, public `/privacy` notice (EN/MR). Deploy: NPL time sync, daily `deploy/backup.sh`.
+- Note: the dev DB audit log has a test row `system.test` (setup-check) — it cannot be deleted by design.
+
 ### 2026-11-19 — Hierarchy follows the administration (branch `municipal/admin-hierarchy`)
 - Why: the KMC Commissioner said corporators must not interfere in the administrative chain; next meeting is with the Kagal Nagar Parishad Chief Officer. Law: executive power is the commissioner's (MMC Act 1949 s.67(3)) / chief officer's (Municipal Councils Act 1965 s.77, President's control removed in 2018).
 - New role `dept_head` (head of department, department-scoped). Escalation: officer (0) → dept_head (1) → admin = commissioner / chief officer (2). Appeals, reviews, blocking, reminders: dept_head / admin. Work orders from insights: admin.

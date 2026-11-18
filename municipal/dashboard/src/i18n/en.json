@@ -16,7 +16,8 @@
     "ward_rep": "Corporator (Ward Representative)",
     "mayor": "Mayor",
     "admin": "Commissioner / Chief Officer",
-    "dept_head": "Head of Department"
+    "dept_head": "Head of Department",
+    "auditor": "Auditor (read-only)"
   },
   "departments": {
     "water": "Water Supply",
@@ -51,7 +52,8 @@
     "reviews": "Appeals & reviews",
     "commissionerView": "Commissioner's View",
     "departmentQueue": "Department Queue",
-    "escalationInbox": "Escalation Inbox"
+    "escalationInbox": "Escalation Inbox",
+    "auditTrail": "Audit Trail"
   },
   "home": {
     "title": {
@@ -59,7 +61,8 @@
       "ward_rep": "Ward Overview",
       "mayor": "City Overview",
       "admin": "Commissioner's Overview",
-      "dept_head": "Department Queue"
+      "dept_head": "Department Queue",
+      "auditor": "Audit Trail"
     },
     "scopeDepartment": "{{department}} department",
     "scopeWard": "{{name}}",
@@ -629,6 +632,72 @@
       "road": "Road",
       "busy": "Busy hours",
       "speed": "Avg. speed"
+    }
+  },
+  "audit": {
+    "subtitle": "Every sign-in, staff action, view of a citizen's complaint and refused request — who, when, from where. Rows cannot be changed or deleted; each row carries the fingerprint (hash) of the one before it.",
+    "verify": "Verify integrity",
+    "verifying": "Checking…",
+    "chainOk": "Intact: all {{count}} entries match their fingerprints. Nothing was changed or removed.",
+    "chainBroken": "Tampering detected at entry #{{id}} (first {{count}} entries are intact). Report this to the commissioner / chief officer.",
+    "exportCsv": "Export CSV for audit",
+    "actor": "User",
+    "action": "Action",
+    "entity": "Record no.",
+    "since": "From",
+    "until": "To",
+    "filter": "Filter",
+    "entries": "Entries ({{count}})",
+    "empty": "No entries match.",
+    "system": "System",
+    "prev": "Previous",
+    "next": "Next",
+    "page": "Page {{page}} of {{pages}}",
+    "col": {
+      "time": "Time",
+      "who": "Who",
+      "action": "Action",
+      "record": "Record",
+      "result": "Result",
+      "ip": "IP address",
+      "hash": "Fingerprint"
+    }
+  },
+  "privacy": {
+    "title": "Privacy notice",
+    "updated": "MyCityAI civic complaint service · notice version 1 · 19 November 2026",
+    "intro": "This notice explains how your personal data is used when you report a civic problem through MyCityAI, under the Digital Personal Data Protection Act, 2023.",
+    "who": {
+      "title": "Who is responsible",
+      "body": "The municipal body that runs this service (the Municipal Corporation / Municipal Council) is the data fiduciary. Its Grievance Officer for personal data is named in the Contact section below."
+    },
+    "what": {
+      "title": "What we collect",
+      "body": "• Mobile number (to sign in with an OTP) and, if you give it, your name\n• The complaint: photo, description or voice text, category\n• Location of the problem (GPS) and the time the photo was taken\n• Your ratings and appeals\nWe do not collect Aadhaar, bank details or your contacts."
+    },
+    "why": {
+      "title": "Why",
+      "body": "Only to register your complaint, send it to the right department, keep you informed, and let you rate or appeal the result. AI is used to sort and prioritise complaints; an officer always takes the decision."
+    },
+    "share": {
+      "title": "Who sees it",
+      "body": "Municipal officers of the department handling the complaint and their seniors see it. Corporators and the mayor see your complaint with your mobile number masked. Public statistics show only totals, never names or numbers. Your data is not sold or used for advertising."
+    },
+    "keep": {
+      "title": "How long we keep it",
+      "body": "Complaint records are municipal records and are kept for the period required by the municipal record-keeping rules. Your account can be closed on request; your name and number are then removed from your complaints, while the complaint itself stays as a public record."
+    },
+    "security": {
+      "title": "How it is protected",
+      "body": "Encrypted connection (HTTPS), data stored in India, staff access by role only, and a tamper-proof record of who viewed or changed each complaint."
+    },
+    "rights": {
+      "title": "Your rights",
+      "body": "You can ask to see the data held about you, correct it, close your account, or complain about how it was used. You can also approach the Data Protection Board of India."
+    },
+    "contact": {
+      "title": "Contact",
+      "body": "Grievance Officer (personal data): to be named by the municipal body before launch.\nFor complaints about a civic service, use the Appeal button in the app."
     }
   }
 }

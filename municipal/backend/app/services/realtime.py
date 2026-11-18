@@ -29,7 +29,7 @@ class Viewer:
             return department == self.department
         if self.role == "ward_rep":
             return ward_id == self.ward_id
-        return self.role in ("mayor", "admin")
+        return self.role in ("mayor", "admin", "auditor")
 
 
 class DashboardHub:

@@ -138,6 +138,9 @@ export function LoginPage() {
             <BarChart3 size={16} aria-hidden />
             {t('login.publicStats')}
           </Link>
+          <Link to="/privacy" className="mt-2 block text-center text-xs text-muted hover:underline">
+            {t('privacy.title')}
+          </Link>
 
           <div className="mt-8 flex items-center justify-center gap-4">
             <ApiStatus />

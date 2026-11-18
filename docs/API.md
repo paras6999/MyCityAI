@@ -3,7 +3,7 @@
 > **This file is the agreement between the Citizen App, the Municipal Dashboard and the backends.**
 > If code and this file disagree, this file wins. Change it only through a Pull Request approved by both owners (see [Rules.md](Rules.md#3-api-contract-rules)).
 
-**Version:** 0.1.14 (draft) · **Last updated:** 2026-11-19
+**Version:** 0.1.15 (draft) · **Last updated:** 2026-11-19
 
 ---
 
@@ -79,6 +79,7 @@ The same lists live in machine-readable form in [`shared/constants.json`](../sha
 | `ward_rep` | Corporator / nagarsevak (has `ward_id`) — elected, **watches and follows up only** | Dashboard |
 | `mayor` | Mayor / nagaradhyaksha — elected, **watches and follows up only** | Dashboard |
 | `admin` | Commissioner (corporation) / Chief Officer (municipal council): top of the administration | Dashboard |
+| `auditor` | Local Fund Audit / internal auditor — **reads everything, changes nothing**; audit trail (§6.15) | Dashboard |
 
 **Administration vs elected members.** Executive power over the staff lies with the commissioner / chief officer (Maharashtra Municipal Corporations Act 1949 s.67(3); Municipal Councils Act 1965 s.77). So only the administration (`officer` → `dept_head` → `admin`) acts on complaints: assign, change status, escalate, remind, decide appeals and reviews, block citizens, move wards, create work orders. `ward_rep` and `mayor` see their scope, add follow-up comments and post announcements, but never direct the staff (`403`).
 
@@ -338,7 +339,7 @@ A new citizen has `name: null` and `ward_id: null` — the app should ask for na
 ```json
 { "username": "kulkarni.water", "password": "••••••" }
 ```
-→ same response shape as 4.1 (without `is_new_user`). Wrong username/password → `401 INVALID_CREDENTIALS`.
+→ same response shape as 4.1 (without `is_new_user`). Wrong username/password → `401 INVALID_CREDENTIALS`. After 5 wrong passwords in a row (`LOGIN_MAX_FAILURES`) the account is locked for 15 minutes (`LOGIN_LOCK_MINUTES`): `423 ACCOUNT_LOCKED` with `details.retry_after_minutes`, even with the right password. Every attempt is in the audit trail (§6.15).
 
 ### 4.3 Common
 | Method | Path | Body / Response |
@@ -709,6 +710,26 @@ Accounts (dev seed): `wardrep.<n>` = seat 1, `wardrep.<n>.<seat>` = seats 2–4 
 Hourly values (`ts` = start of the hour, rounded down; sending the same hour again overwrites it). Max 5000 per request. Unknown code → `400 UNKNOWN_SENSOR`.
 → `{ "stored": 1, "suggestions": [78] }` — the Utilities agent checks every sensor that got data (Isolation Forest on the deviation from normal over the last 6 hours) and returns the suggestions it created or updated. Dashboards get WS `suggestion.created`.
 
+### 6.15 Audit trail (audit, RTS accountability, CERT-In logs)
+Backend files: `routes/audit.py`, `services/audit.py`, `core/audit_middleware.py` · Roles: `admin`, `auditor`.
+
+Written automatically, never by clients. One row per: staff sign-in (`login.success`, `login.failed`, `login.locked`), every `POST`/`PATCH`/`PUT`/`DELETE` (e.g. `complaint.update`, `complaint.escalate`, `complaint.review`, `citizen.block`, `announcement.publish`, `complaint.create` by a citizen), every view of a complaint by staff (`complaint.view`), every audit-log read or export, and every refused staff request (`….denied`, `access.denied`). Stored: time (UTC), actor id / role / username (citizens: masked phone), action, route, record type + id, HTTP status, IP, browser. **Never stored:** request bodies, passwords, OTPs, tokens, photos, descriptions.
+
+Tamper evidence: `hash = sha256(prev_hash + row)`; the first row's `prev_hash` is 64 zeros. In PostgreSQL a trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` on the table. Rows are never deleted by the app (CERT-In needs ≥ 180 days; keep them as long as the municipal records).
+
+| Method | Path | Response |
+|---|---|---|
+| `GET` | `/audit/log?actor=&action=&entity_id=&since=&until=&page=&page_size=` | `Page<AuditEntry>`, newest first. `actor` / `action` match part of the text; `since` / `until` are Indian calendar dates `YYYY-MM-DD` (`until` inclusive); `page_size` ≤ 200 |
+| `GET` | `/audit/log.csv` (same filters) | CSV, oldest first, UTF-8 with BOM, all columns including `prev_hash` and `hash` (max 100 000 rows) |
+| `GET` | `/audit/verify` | `{ "ok": true, "checked": 1840, "first_bad_id": null, "last_hash": "9f2c…" }` — `ok: false` + `first_bad_id` when a row was changed or removed |
+
+```json
+{ "id": 812, "at": "2026-11-19T08:41:02.118Z", "actor_id": 6, "actor_role": "officer", "actor_name": "officer.roads",
+  "action": "complaint.update", "method": "PATCH", "route": "/api/v1/staff/complaints/{complaint_id}",
+  "entity_type": "complaint", "entity_id": "1302", "status_code": 200, "ip": "106.210.4.17",
+  "user_agent": "Mozilla/5.0 …", "details": null, "prev_hash": "4be1…", "hash": "9f2c…" }
+```
+
 ---
 
 ## 7. Announcements
@@ -917,6 +938,7 @@ Alert model:
 |---|---|---|---|
 | 0.1.0 | 2026-10-02 | First draft | — |
 | 0.1.1 | 2026-10-02 | Added `GET /wards` (§4.4), OTP/login error codes, `type` in JWT payload | Paras · *Friend: pending* |
+| 0.1.15 | 2026-11-19 | Audit trail (§6.15: `/audit/log`, `/audit/log.csv`, `/audit/verify`, hash-chained, append-only); role `auditor` (read-only, `shared/constants.json`); staff sign-in lockout `423 ACCOUNT_LOCKED`; ward reps / mayor can no longer dismiss AI suggestions | Paras · *Friend: pending (app unaffected)* |
 | 0.1.14 | 2026-11-19 | Hierarchy follows the administration (KMC commissioner's feedback): new role `dept_head`; escalation levels 1 = `dept_head`, 2 = `admin` (`shared/constants.json`); appeals, reviews, blocking, reminders by `dept_head` / `admin`; `ward_rep` and `mayor` watch and comment only (`403` on PATCH, escalate, remind, review, block, move ward, work orders); `409 ALREADY_AT_MAYOR` → `ALREADY_AT_TOP` | Paras · *Friend: pending (app unaffected)* |
 | 0.1.13 | 2026-10-16 | Official KMC 2025 wards: `Ward` adds `seats`, `areas`, `center`, `reps`; `GET /wards/boundaries` (GeoJSON) and `/wards/locate`; complaints outside KMC limits → `400 OUTSIDE_CITY_LIMITS`; GPS accuracy ≤ 30 m; shared ward rep inbox (§6.14: `ward_check`, `rep_handled_by`, `handled` filter, move ward, `/staff/summary/reps`); timeline event `ward_changed` (`shared/constants.json`) | Paras · *Friend: pending (app: outside-city error, better GPS fix, ward names)* |
 | 0.1.12 | 2026-10-16 | Fairness (§6.13): status `appealed` (+ `shared/constants.json` transitions), citizen appeal (§5.7, `appeal_until`, `appeal`), review decisions, random audits, re-report flags, officer accountability, reporter trust, blocking, daily complaint limit (`429 DAILY_LIMIT_REACHED`, `403 ACCOUNT_BLOCKED`) | Paras · *Friend: pending (app needs Appeal button + new errors)* |

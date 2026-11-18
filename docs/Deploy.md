@@ -122,6 +122,27 @@ to download the `.apk`. On the phone allow **Install unknown apps** for the brow
 (`eas credentials` → Android → *Google Service Account / FCM V1*). Without them the app works
 fully — only push messages are skipped; status changes still show in the Notifications tab.
 
+## 7. Records, time and backups (do once — needed for audit)
+
+These cover the CERT-In 2022 directions and the audit points in [Compliance.md](Compliance.md).
+
+```bash
+# Server clock synced to India's official time (NPL) — log times must be exact (CERT-In)
+sudo apt-get install -y chrony
+echo "server time.nplindia.org iburst" | sudo tee /etc/chrony/sources.d/npl.sources
+sudo systemctl restart chrony && chronyc sources
+
+# Daily backup at 02:15 UTC of the database + complaint photos, 30 days kept on the VM
+mkdir -p ~/backups
+(crontab -l 2>/dev/null; echo "15 2 * * * sh $HOME/mycityai/deploy/backup.sh >> $HOME/backups/backup.log 2>&1") | crontab -
+sh deploy/backup.sh        # run once now to test
+```
+
+- **Region:** keep the VM, disk and any backup bucket in `asia-south1` (Mumbai) so all data stays in India.
+- **Off-VM copy:** create a Cloud Storage bucket in `asia-south1` and put `BACKUP_BUCKET=gs://<name>` in `deploy/.env`; the script then uploads every backup.
+- **Logs ≥ 180 days:** the audit trail lives in the database and is never deleted. Docker's own logs rotate; the audit trail is the record.
+- **Auditor login:** `auditor` (read-only) — give its password only to the Local Fund Audit team.
+
 ## Updating after code changes
 
 Commit → `deploy\pack.ps1` (without `-WithData`) → upload `mycityai.tar` →
@@ -137,3 +158,4 @@ cd ~/mycityai && tar -xf ~/mycityai.tar && dc up -d --build
   provider and `APP_ENV=production` (random OTPs).
 - Secrets live only in `deploy/.env` on the VM (git-ignored). The database has no public port.
 - `REQUIRE_LIVE_PHOTOS=false` lets gallery photos through; set `true` for real use.
+- What the municipal body itself must do (resolutions, officers, privacy, CERT-In contact): [Compliance.md](Compliance.md).

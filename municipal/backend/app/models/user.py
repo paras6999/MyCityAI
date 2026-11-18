@@ -6,8 +6,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import Base
 
 # Values from shared/constants.json — keep in sync.
-ROLES = ("citizen", "officer", "dept_head", "ward_rep", "mayor", "admin")
-STAFF_ROLES = ("officer", "dept_head", "ward_rep", "mayor", "admin")
+ROLES = ("citizen", "officer", "dept_head", "ward_rep", "mayor", "admin", "auditor")
+STAFF_ROLES = ("officer", "dept_head", "ward_rep", "mayor", "admin", "auditor")
 # Work inside one department: field officer and the Head of Department
 DEPARTMENT_ROLES = ("officer", "dept_head")
 # The administration acts on complaints (API.md §6). Elected members (ward_rep = corporator /
@@ -42,6 +42,9 @@ class User(Base):
     ward_id: Mapped[int | None] = mapped_column(ForeignKey("wards.id"))
     language: Mapped[str] = mapped_column(String(2), default="en")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Staff sign-in protection: wrong passwords in a row, and locked until (API.md §4.2)
+    failed_logins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Citizens only: blocked by a ward rep / mayor for repeated false complaints (can still log in
     # and follow their complaints, but cannot file new ones).
     blocked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

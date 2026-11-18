@@ -4,7 +4,7 @@ from typing import Annotated, Generic, Literal, TypeVar
 from pydantic import AfterValidator, BaseModel
 
 # Enum values from shared/constants.json / docs/API.md §2
-Role = Literal["citizen", "officer", "dept_head", "ward_rep", "mayor", "admin"]
+Role = Literal["citizen", "officer", "dept_head", "ward_rep", "mayor", "admin", "auditor"]
 Department = Literal["water", "roads", "waste", "electricity", "drainage", "health", "other"]
 Language = Literal["en", "mr", "hi"]
 

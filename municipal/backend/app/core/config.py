@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     otp_ttl_seconds: int = 300
     otp_resend_seconds: int = 30
     otp_max_attempts: int = 5
+    # Staff accounts: lock after this many wrong passwords in a row, for this long
+    login_max_failures: int = 5
+    login_lock_minutes: int = 15
     dev_otp: str = "123456"
 
     seed_staff_password: str = "mycity-dev"

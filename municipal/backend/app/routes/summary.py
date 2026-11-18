@@ -14,8 +14,10 @@ from app.services.complaints import staff_scope
 
 router = APIRouter(prefix="/staff/summary", tags=["summary"])
 DB = Annotated[Session, Depends(get_db)]
-Staff = Annotated[User, Depends(require_role("officer", "dept_head", "ward_rep", "mayor", "admin"))]
-CityWide = Annotated[User, Depends(require_role("mayor", "admin"))]
+Staff = Annotated[
+    User, Depends(require_role("officer", "dept_head", "ward_rep", "mayor", "admin", "auditor"))
+]
+CityWide = Annotated[User, Depends(require_role("mayor", "admin", "auditor"))]
 
 
 def _rows(db: Session, user: User, ward_id: int | None = None) -> list[summary.Row]:
@@ -58,7 +60,7 @@ def officers(db: DB, user: Staff, ward_id: int | None = None) -> dict:
 @router.get("/reps")
 def reps(
     db: DB,
-    user: Annotated[User, Depends(require_role("ward_rep", "mayor", "admin"))],
+    user: Annotated[User, Depends(require_role("ward_rep", "mayor", "admin", "auditor"))],
     ward_id: int | None = None,
 ) -> dict:
     """Ward rep accountability: actions and how fast escalations were answered (§6.14)."""

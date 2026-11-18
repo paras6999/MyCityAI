@@ -17,7 +17,9 @@ from app.services.realtime import hub
 
 router = APIRouter(prefix="/insights", tags=["insights"])
 DB = Annotated[Session, Depends(get_db)]
-Reader = Annotated[User, Depends(require_role("dept_head", "ward_rep", "mayor", "admin"))]
+Reader = Annotated[
+    User, Depends(require_role("dept_head", "ward_rep", "mayor", "admin", "auditor"))
+]
 # Work orders from recommendations go to any department: the Chief Officer / Commissioner
 CityWide = Annotated[User, Depends(require_role("admin"))]
 Period = Annotated[str | None, Query(pattern=r"^[0-9]{4}-[0-9]{2}$")]

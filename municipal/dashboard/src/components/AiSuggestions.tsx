@@ -16,6 +16,7 @@ const BASE: Record<string, string> = {
   ward_rep: '/ward',
   mayor: '/mayor',
   admin: '/admin',
+  auditor: '/audit',
 }
 
 /**

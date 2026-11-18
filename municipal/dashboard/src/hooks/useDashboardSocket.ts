@@ -26,6 +26,7 @@ const DETAIL_BASE: Partial<Record<StaffRole, string>> = {
   ward_rep: '/ward/complaints',
   mayor: '/mayor/complaints',
   admin: '/admin/complaints',
+  auditor: '/audit/complaints',
 }
 
 // Escalation level that lands in each role's inbox (API.md §2.6).

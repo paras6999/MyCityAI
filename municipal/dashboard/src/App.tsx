@@ -9,11 +9,13 @@ import { FullPageSpinner } from './components/FullPageSpinner'
 import { AiSuggestions } from './components/AiSuggestions'
 import { DashboardLayout } from './layouts/DashboardLayout'
 import { AnnouncementsPage } from './pages/AnnouncementsPage'
+import { AuditLogPage } from './pages/AuditLogPage'
 import { CommissionerPage } from './pages/CommissionerPage'
 import { ComplaintQueuePage } from './pages/ComplaintQueuePage'
 import { DepartmentsPage } from './pages/DepartmentsPage'
 import { LoginPage } from './pages/LoginPage'
 import { OverviewPage } from './pages/OverviewPage'
+import { PrivacyPage } from './pages/PrivacyPage'
 import { PublicStatsPage } from './pages/PublicStatsPage'
 import { UtilitiesPage } from './pages/UtilitiesPage'
 
@@ -51,6 +53,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/stats" element={<PublicStatsPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
 
       <Route path="/officer" element={<RoleSection role="officer" />}>
         <Route
@@ -212,6 +215,18 @@ export default function App() {
         />
         <Route path="complaints/:id" element={<ComplaintDetailPage backTo="/admin/complaints" />} />
         <Route path="insights" element={<InsightsPage base="/admin" />} />
+        <Route path="audit" element={<AuditLogPage />} />
+      </Route>
+
+      <Route path="/audit" element={<RoleSection role="auditor" />}>
+        <Route index element={<AuditLogPage />} />
+        <Route
+          path="complaints"
+          element={<ComplaintQueuePage titleKey="nav.allComplaints" detailBase="/audit/complaints" wardFilter />}
+        />
+        <Route path="complaints/:id" element={<ComplaintDetailPage backTo="/audit/complaints" />} />
+        <Route path="departments" element={<DepartmentsPage />} />
+        <Route path="wards" element={<WardsPage base="/audit" />} />
       </Route>
 
       <Route path="*" element={<HomeRedirect />} />

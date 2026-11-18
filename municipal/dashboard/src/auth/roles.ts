@@ -7,6 +7,7 @@ export const HOME_PATH: Record<StaffRole, string> = {
   ward_rep: '/ward',
   mayor: '/mayor',
   admin: '/admin',
+  auditor: '/audit',
 }
 
 export function homePathFor(role: Role): string {

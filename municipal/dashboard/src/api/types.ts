@@ -1,7 +1,7 @@
 // Types copied from docs/API.md. Keep names and values identical to the contract.
 
 /** API.md §2.1 */
-export type Role = 'citizen' | 'officer' | 'dept_head' | 'ward_rep' | 'mayor' | 'admin'
+export type Role = 'citizen' | 'officer' | 'dept_head' | 'ward_rep' | 'mayor' | 'admin' | 'auditor'
 export type StaffRole = Exclude<Role, 'citizen'>
 
 /** API.md §2.2 */

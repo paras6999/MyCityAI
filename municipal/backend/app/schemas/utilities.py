@@ -44,7 +44,7 @@ class SensorOut(BaseModel):
     last_ts: AwareDatetime | None
     status: Literal["normal", "anomaly", "no_data"]
     forecast_peak: float | None  # highest value expected in the next 24 h
-    capacity_risk: float  # 0-1, see API.md §12
+    capacity_risk: float  # 0-1, see API.md §6.15
 
 
 class Point(BaseModel):

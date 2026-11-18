@@ -4,6 +4,7 @@ import {
   BarChart3,
   Building,
   ClipboardList,
+  FileSearch,
   Gauge,
   Home,
   Map,
@@ -76,7 +77,15 @@ export const NAVIGATION: Record<StaffRole, NavItem[]> = {
     { key: 'reviews', icon: Scale, path: '/admin/reviews' },
     { key: 'allComplaints', icon: ClipboardList, path: '/admin/complaints' },
     { key: 'infraInsights', icon: Sparkles, path: '/admin/insights' },
+    { key: 'auditTrail', icon: FileSearch, path: '/admin/audit' },
     { key: 'users', icon: Users },
     { key: 'slaSettings', icon: Settings },
+  ],
+  // Local Fund Audit / internal audit: reads everything, changes nothing (API.md §6.15)
+  auditor: [
+    { key: 'auditTrail', icon: FileSearch, path: '/audit', end: true },
+    { key: 'allComplaints', icon: ClipboardList, path: '/audit/complaints' },
+    { key: 'departments', icon: Building, path: '/audit/departments' },
+    { key: 'wardHeatmap', icon: Map, path: '/audit/wards' },
   ],
 }

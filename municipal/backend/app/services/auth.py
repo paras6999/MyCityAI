@@ -12,6 +12,7 @@ from app.models import OtpCode, User
 from app.models.user import STAFF_ROLES
 from app.schemas.auth import OtpTokenResponse, TokenResponse
 from app.schemas.user import UserOut
+from app.services import audit
 
 logger = logging.getLogger(__name__)
 
@@ -82,13 +83,42 @@ def verify_otp(db: Session, phone: str, otp: str) -> OtpTokenResponse:
     return OtpTokenResponse(**issue_tokens(user), is_new_user=is_new_user)
 
 
-def staff_login(db: Session, username: str, password: str) -> TokenResponse:
+def staff_login(
+    db: Session, username: str, password: str, ip: str | None = None, agent: str | None = None
+) -> TokenResponse:
+    """Username + password. After `login_max_failures` wrong passwords in a row the account is
+    locked for `login_lock_minutes`. Every attempt is written to the audit trail."""
+    settings = get_settings()
+    now = datetime.now(UTC)
     user = db.scalar(select(User).where(User.username == username))
-    if (
-        user is None
-        or user.role not in STAFF_ROLES
-        or not user.is_active
-        or not verify_secret(password, user.password_hash)
-    ):
+    staff = user is not None and user.role in STAFF_ROLES and user.is_active
+
+    def log(action: str, status: int, reason: str | None = None) -> None:
+        audit.record(
+            db, action, actor=user if staff else None, actor_name=username[:60],
+            method="POST", route="/api/v1/auth/login", status_code=status, ip=ip,
+            user_agent=agent, details={"reason": reason} if reason else None,
+        )  # fmt: skip
+
+    if staff and user.locked_until and _as_utc(user.locked_until) > now:
+        log("login.locked", 423, "account locked")
+        minutes = max(1, int((_as_utc(user.locked_until) - now).total_seconds() // 60) + 1)
+        raise APIError(
+            423, "ACCOUNT_LOCKED",
+            f"Too many wrong passwords. Try again in {minutes} minutes.",
+            {"retry_after_minutes": minutes},
+        )  # fmt: skip
+    if not staff or not verify_secret(password, user.password_hash):
+        if staff:
+            user.failed_logins = (user.failed_logins or 0) + 1
+            if user.failed_logins >= settings.login_max_failures:
+                user.locked_until = now + timedelta(minutes=settings.login_lock_minutes)
+                user.failed_logins = 0
+            db.commit()
+        log("login.failed", 401, "wrong password" if staff else "unknown or disabled user")
         raise APIError(401, "INVALID_CREDENTIALS", "Wrong username or password")
+    user.failed_logins = 0
+    user.locked_until = None
+    db.commit()
+    log("login.success", 200)
     return TokenResponse(**issue_tokens(user))

@@ -7,10 +7,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.agents import embeddings, forecast, vision
+from app.core import audit_middleware
 from app.core.config import API_VERSION, get_settings
 from app.core.errors import register_error_handlers
 from app.routes import (
     announcements,
+    audit,
     auth,
     bridge,
     citizen,
@@ -59,6 +61,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     register_error_handlers(app)
+    audit_middleware.install(app)
 
     for module in (
         health,
@@ -73,6 +76,7 @@ def create_app() -> FastAPI:
         notifications,
         bridge,
         insights,
+        audit,
     ):
         app.include_router(module.router, prefix=API_PREFIX)
     app.include_router(ws.router)  # WS /ws/dashboard (no /api/v1 prefix, see API.md §10.1)

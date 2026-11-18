@@ -28,7 +28,9 @@ from app.services.realtime import hub
 
 router = APIRouter(tags=["utilities"])
 DB = Annotated[Session, Depends(get_db)]
-Staff = Annotated[User, Depends(require_role("officer", "dept_head", "ward_rep", "mayor", "admin"))]
+Staff = Annotated[
+    User, Depends(require_role("officer", "dept_head", "ward_rep", "mayor", "admin", "auditor"))
+]
 Actor = Annotated[User, Depends(require_role("officer", "dept_head", "admin"))]
 
 
@@ -98,7 +100,7 @@ def list_suggestions(db: DB, user: Staff, status: str = "open"):
 
 
 @router.post("/staff/ai-suggestions/{suggestion_id}/dismiss", status_code=204)
-def dismiss_suggestion(suggestion_id: int, db: DB, user: Staff):
+def dismiss_suggestion(suggestion_id: int, db: DB, user: Actor):
     service.dismiss(service.get_suggestion(db, suggestion_id, user))
     db.commit()
     return Response(status_code=204)

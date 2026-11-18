@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -37,8 +37,10 @@ def verify_otp(body: OtpVerify, db: DB):
 
 
 @router.post("/login", response_model=TokenResponse)
-def staff_login(body: StaffLogin, db: DB):
-    return auth_service.staff_login(db, body.username, body.password)
+def staff_login(body: StaffLogin, db: DB, request: Request):
+    ip = request.client.host if request.client else None
+    agent = request.headers.get("user-agent")
+    return auth_service.staff_login(db, body.username, body.password, ip, agent)
 
 
 @router.post("/refresh", response_model=TokenResponse)

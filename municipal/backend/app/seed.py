@@ -62,6 +62,8 @@ STAFF = [
     ("head.electricity", "Electrical Engineer", "dept_head", "electricity", None),
     ("head.drainage", "Executive Engineer, Drainage", "dept_head", "drainage", None),
     ("head.health", "Medical Officer of Health", "dept_head", "health", None),
+    # Read-only access for the Local Fund Audit / internal audit (audit trail + all records)
+    ("auditor", "Auditor (read-only)", "auditor", None, None),
     # Elected members: watch and follow up only
     ("mayor", "Mayor's Office", "mayor", None, None),
     ("officer.water", "Er. S. Kulkarni", "officer", "water", None),

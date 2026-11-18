@@ -39,8 +39,15 @@ from app.services.realtime import hub
 
 router = APIRouter(prefix="/staff", tags=["staff"])
 DB = Annotated[Session, Depends(get_db)]
-Staff = Annotated[User, Depends(require_role("officer", "dept_head", "ward_rep", "mayor", "admin"))]
-# Ward reps watch and chase; officers (and mayor/admin) change complaints.
+# Read access. `auditor` (Local Fund Audit / internal audit) reads everything, changes nothing.
+Staff = Annotated[
+    User,
+    Depends(require_role("officer", "dept_head", "ward_rep", "mayor", "admin", "auditor")),
+]
+# Comments: the administration, plus follow-up notes from ward reps and the mayor
+Commenter = Annotated[
+    User, Depends(require_role("officer", "dept_head", "ward_rep", "mayor", "admin"))
+]
 # Changes to the work itself: the administration only (API.md §6). Ward reps and the mayor
 # watch and add follow-up notes, they do not direct the staff.
 Editor = Annotated[User, Depends(require_role("officer", "dept_head", "admin"))]
@@ -252,7 +259,7 @@ def upload_proof(
 
 
 @router.post("/complaints/{complaint_id}/comments", response_model=ComplaintOut)
-def add_comment(complaint_id: int, body: CommentCreate, db: DB, user: Staff):
+def add_comment(complaint_id: int, body: CommentCreate, db: DB, user: Commenter):
     complaint = service.get_for_staff(db, complaint_id, user)
     service.add_event(db, complaint, "comment", user, note=body.note)
     if user.role in ("officer", "dept_head", "admin"):  # the department answered the reminder
@@ -378,7 +385,9 @@ def list_staff(
     db: DB,
     user: Staff,
     department: Department | None = None,
-    role: Annotated[str | None, Query(pattern="^(officer|dept_head|ward_rep|mayor|admin)$")] = None,
+    role: Annotated[
+        str | None, Query(pattern="^(officer|dept_head|ward_rep|mayor|admin|auditor)$")
+    ] = None,
 ):
     """Staff list for the assignment dropdown (API.md §6.7)."""
     stmt = select(User).where(User.role != "citizen", User.is_active.is_(True))
