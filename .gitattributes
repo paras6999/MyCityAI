@@ -1,0 +1,4 @@
+# Files that run on the Linux server keep LF line endings (sh fails on CRLF)
+*.sh text eol=lf
+deploy/** text eol=lf
+deploy/pack.ps1 text eol=crlf
