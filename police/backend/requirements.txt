@@ -1,0 +1,17 @@
+fastapi==0.115.*
+uvicorn[standard]==0.32.*
+pydantic==2.*
+pydantic-settings==2.*
+sqlalchemy==2.0.*
+alembic==1.14.*
+psycopg[binary]==3.2.*
+pyjwt==2.*
+bcrypt==4.*
+httpx==0.28.*          # bridge client -> municipal backend
+cryptography>=42       # AES-GCM evidence encryption
+opencv-python-headless>=4.9
+numpy>=1.26
+
+# dev
+pytest==8.*
+ruff==0.8.*

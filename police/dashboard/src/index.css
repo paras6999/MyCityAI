@@ -1,0 +1,22 @@
+@import 'tailwindcss';
+
+/* Police dark theme — docs/Design.md §2.7 */
+@theme {
+  --font-sans: 'Inter', system-ui, 'Segoe UI', sans-serif;
+  --color-bg: #0b1220;
+  --color-surface: #111a2e;
+  --color-surface-2: #1a2338;
+  --color-border: #1e293b;
+  --color-text: #e2e8f0;
+  --color-muted: #94a3b8;
+  --color-primary: #3b82f6;
+  --color-alert-red: #dc2626;
+  --color-alert-amber: #f59e0b;
+  --color-ok: #22c55e;
+  --color-norec-bg: #14532d;
+  --color-norec: #bbf7d0;
+}
+
+body {
+  @apply bg-bg text-text font-sans antialiased;
+}
