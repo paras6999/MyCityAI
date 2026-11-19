@@ -67,6 +67,11 @@
 - Who builds the police system in Phase 9?
 
 ## Log
+### 2026-11-20 — Phase 9 police system built (branch `police/phase9-system`)
+- police/backend (FastAPI :9000, own venv, DB `mycity_police`, Alembic 0001 with an append-only audit trigger): cameras from `CAMERAS` in .env (3 Kagal sites playing Pexels clips in `sample_cameras/`, git-ignored), pretrained COCO YOLO in RAM (`models/yolov8n-coco.pt`), rules → text alerts (congestion, crowd; accident rule off by default; supervisor drills). Evidence: RAM hold 15 min → operator request → supervisor (not the requester) approves → AES-256-GCM file, SHA-256, auto delete after 30 days. Bridge client builds payloads from an allow-list, HMAC-signed, every message logged. Hash-chained audit log. 9 tests.
+- police/dashboard (Vite :5174, dark theme): login, live grid, alerts (acknowledge / dispatch / dismiss / request clip / close road), evidence approvals + encrypted clip viewer, road closures, municipal bridge (monthly stats preview + send), audit log. React and react-dom pinned to 19.3.0 (they must match).
+- Verified end to end: drill accident at Kagal S.T. Stand → Close road → municipal emergency announcement (source police_bridge) → Reopen → announcement ended. Logins: operator, operator2, supervisor, padmin; password = SEED_PASSWORD in police/backend/.env.
+
 ### 2026-11-19 — Privacy in the app, close account (branch `app/privacy-account`)
 - Citizen app (edited on Paras's request): privacy line + expandable notice on the sign-in screen; Profile → "Close my account" (ConfirmDialog) → `DELETE /auth/me`; DPDP-style privacy text in EN/MR/HI.
 - Backend `DELETE /auth/me`: anonymises the citizen (name, phone, ward), disables, deletes push tokens; complaints kept; audit action `account.close`.

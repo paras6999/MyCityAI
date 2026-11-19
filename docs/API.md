@@ -3,7 +3,7 @@
 > **This file is the agreement between the Citizen App, the Municipal Dashboard and the backends.**
 > If code and this file disagree, this file wins. Change it only through a Pull Request approved by both owners (see [Rules.md](Rules.md#3-api-contract-rules)).
 
-**Version:** 0.1.18 (draft) · **Last updated:** 2026-11-19
+**Version:** 0.1.19 (draft) · **Last updated:** 2026-11-19
 
 ---
 
@@ -947,25 +947,43 @@ Sent daily (prototype: on demand).
 ---
 
 ## 12. Police system API (internal)
-Base: `http://localhost:9000/api/v1` · Used only by `police/dashboard` · Separate users, DB and secrets. Detailed later in Phase 9 — outline:
+Base: `http://localhost:9000/api/v1` · Used only by `police/dashboard` · Separate users, database (`mycity_police`), secrets and server. Code: `police/backend/app/routes/api.py`. Errors use the same `{ "error": {code, message, details} }` shape.
 
-| Method | Path | Purpose |
-|---|---|---|
-| `POST` | `/auth/login` | Police staff login (`operator`, `supervisor`, `admin`) |
-| `GET` | `/cameras` | Camera list + live stream URLs (WebRTC via MediaMTX) |
-| `GET` | `/alerts?status=` | Alerts (text only) |
-| `PATCH` | `/alerts/{id}` | `dismiss`, `dispatch` |
-| `POST` | `/alerts/{id}/evidence-request` | Operator requests a clip save (`reason` required) |
-| `POST` | `/evidence-requests/{id}/approve` · `/reject` | Supervisor only |
-| `GET` | `/evidence/{id}` | Supervisor only, audit-logged |
-| `GET` | `/audit-log` | Supervisor / admin |
-| `WS` | `/ws/alerts` | Live alerts |
+**Roles:** `operator` (watch, acknowledge, request clips, report issues) · `supervisor` (+ approve/reject clips, view clips, close/reopen roads, drills, audit) · `admin` (+ monthly statistics to the municipality). Login locks for 15 min after 5 wrong passwords (`423 ACCOUNT_LOCKED`).
 
-Alert model:
+| Method | Path | Roles | Purpose |
+|---|---|---|---|
+| `POST` | `/auth/login` | — | `{username, password}` → `{access_token, user}` (8 h token, police-only) |
+| `GET` | `/auth/me` | all | current user |
+| `GET` | `/cameras` | all | `{items: [{id, name, lat, lng, online, recording: false, vehicles, people, est_speed_kmph, stream_path}]}` |
+| `GET` | `/cameras/{id}/stream?token=` | all | live MJPEG relayed from RAM, **never recorded** (token in the query: an `<img>` cannot send headers) |
+| `GET` | `/alerts?status=new,acknowledged&type=&camera_id=&page=` | all | page of alerts, newest first |
+| `GET` | `/alerts/{id}` | all | one alert |
+| `PATCH` | `/alerts/{id}` | all | `{action: acknowledge / dispatch / dismiss, note?}` |
+| `POST` | `/alerts/simulate` | supervisor, admin | `{camera_id, type: accident / congestion / crowd}` → drill alert (`simulated: true`, left out of statistics by default) |
+| `POST` | `/alerts/{id}/evidence-request` | all | `{reason}` (5–500) → `201`. `409 EVIDENCE_GONE` when the alert's video already left memory, `409 EVIDENCE_ALREADY_REQUESTED` |
+| `POST` | `/alerts/{id}/close-road` | supervisor, admin | `{reason, hours, diversion?, camera_id?}` → closure; sends bridge `road_closure` (§11.1) |
+| `GET` | `/evidence-requests?status=` | all | requests with their alert |
+| `POST` | `/evidence-requests/{id}/approve` · `/reject` | supervisor, admin, **not the requester** (`403 FOUR_EYES`) | `{note?}` → approve saves the clip encrypted |
+| `GET` | `/evidence` | supervisor, admin | saved clips `{id, alert_id, sha256, size_bytes, frames, created_at, expires_at, deleted_at}` |
+| `GET` | `/evidence/{id}` | supervisor, admin | decrypted `video/mp4`, audit-logged; `410 EVIDENCE_DELETED` after retention |
+| `GET` / `POST` | `/road-closures` · `/road-closures/{id}/reopen` | all / supervisor, admin | reopen sends bridge `road_reopened` with `related_event_id` |
+| `POST` | `/infra-issues` | all | `{camera_id, issue}` → bridge `infra_issue` (municipal complaint) |
+| `GET` | `/bridge/messages` | supervisor, admin | everything sent to the municipality, with the result |
+| `GET` / `POST` | `/bridge/stats-preview?period=2026-11&include_simulated=` · `/bridge/stats` | admin | monthly anonymous statistics (§11.2) — the preview is exactly what is sent |
+| `GET` | `/audit-log?page=` · `/audit-log/verify` | supervisor, admin | append-only, hash-chained |
+| `WS` | `/ws/alerts?token=` | all | events `alert.created`, `alert.updated`, `evidence.requested`, `road.closed`, `road.reopened` |
+
+Alert model (text only — there is no image field):
 ```json
-{ "id": 581, "camera_id": "CAM-014", "type": "accident", "confidence": 0.91, "location": { "lat": 16.6968, "lng": 74.2433, "area": "Dabholkar Corner" }, "status": "new", "evidence": "none", "created_at": "2026-10-02T19:41:00+05:30" }
+{ "id": 581, "camera_id": "CAM-01", "type": "accident", "confidence": 0.91,
+  "location": { "lat": 16.579176, "lng": 74.312935, "area": "Kagal S.T. Stand" },
+  "status": "new", "evidence": "none", "simulated": false, "details": { "vehicles": 7, "people": 0, "est_speed_kmph": 6.3 },
+  "note": null, "handled_by": null, "evidence_in_memory": true, "created_at": "2026-11-19T19:41:00+05:30", "updated_at": "…" }
 ```
-`type`: `accident` · `congestion` · `crowd` · `fight` (experimental) · `infra_issue` · `evidence`: `none` · `requested` · `saved` · `rejected` · `expired`
+`type`: `accident` · `congestion` · `crowd` · `fight` (reserved) · `infra_issue` · `status`: `new` · `acknowledged` · `dispatched` · `dismissed` · `evidence`: `none` · `requested` · `saved` · `rejected` · `expired`.
+
+**Privacy rules (enforced in code):** frames are analysed in RAM (pretrained COCO YOLO: vehicles and people only; no face recognition, no number plates). Each alert keeps its last 30 s of frames in RAM for `EVIDENCE_HOLD_MINUTES` (15); a clip is written only after a supervisor approves, AES-256-GCM encrypted, SHA-256 fingerprinted, and deleted after `EVIDENCE_RETENTION_DAYS` (30). The accident rule is experimental and off by default (`ACCIDENT_RULE`). Estimated speeds are uncalibrated.
 
 ---
 
@@ -974,6 +992,7 @@ Alert model:
 |---|---|---|---|
 | 0.1.0 | 2026-10-02 | First draft | — |
 | 0.1.1 | 2026-10-02 | Added `GET /wards` (§4.4), OTP/login error codes, `type` in JWT payload | Paras · *Friend: pending* |
+| 0.1.19 | 2026-11-20 | §12 Police system API in detail (Phase 9 built) | Paras · *police only, no app change* |
 | 0.1.18 | 2026-11-19 | `DELETE /auth/me` (citizen closes account); app shows a privacy notice before sign-in | Paras · *Friend: pending (app changes made on Paras's request: login notice, Close my account in Profile)* |
 | 0.1.17 | 2026-11-19 | RTS: second appeal to the admin (§5.7, `appeal.level`, `review.level`); monthly RTS register (§6.17, JSON + CSV) | Paras · *Friend: pending (app: show "Second appeal" when `appeal.level` is 1 and `appeal_until` is set)* |
 | 0.1.16 | 2026-11-19 | City profiles (`GET /city`, §4.5; `CITY=kmc|kagal`): Kagal Nagar Parishad with approximate prabhags, `KGL-` numbers. Same-road suggestions and officer-decided merge (§6.16), `Complaint.road`; push for `merged` | Paras · *Friend: pending (app: city name from `EXPO_PUBLIC_CITY_NAME`)* |

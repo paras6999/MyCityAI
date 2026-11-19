@@ -95,13 +95,13 @@ Owners: **P** = Paras (municipal backend + dashboard) · **F** = Friend (citizen
 **Done when:** simulated leak creates an anomaly suggestion on the water officer dashboard.
 
 ## Phase 9 — Police system (Weeks 13–14)
-- [ ] police/backend skeleton (:9000), separate DB, police roles
-- [ ] MediaMTX relay (recording off) + live grid in police dashboard
-- [ ] YOLO video analytics with RAM buffer → text alerts → WebSocket
-- [ ] Evidence request → supervisor approval → encrypted clip, 30-day expiry, audit log
-- [ ] Anonymizer + bridge client (HMAC) → municipal `/bridge/events`, `/bridge/stats`
+- [x] police/backend (:9000), separate DB `mycity_police`, roles operator / supervisor / admin
+- [x] Live grid in police dashboard (MJPEG relayed from RAM, recording off) — MediaMTX/WebRTC left for real CCTV
+- [x] YOLO video analytics with RAM buffer → text alerts → WebSocket (congestion, crowd; accident rule experimental/off; drills)
+- [x] Evidence request → supervisor approval (four-eyes) → AES-GCM clip, 30-day expiry, audit log
+- [x] Anonymizer + bridge client (HMAC) → municipal `/bridge/events`, `/bridge/stats`
 - [x] P: municipal `/bridge/*` endpoints, road_closure → emergency announcement, infra_issue → complaint
-- [ ] P: Infrastructure insights page (hotspots, recommendations, work order)
+- [x] P: Infrastructure insights page (hotspots, recommendations, work order)
 
 **Done when:** accident on recorded video → police alert → road closure announcement reaches citizen app.
 
