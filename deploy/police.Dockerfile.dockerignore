@@ -1,0 +1,11 @@
+**
+!police/backend/**
+police/backend/.env
+police/backend/.env.*
+police/backend/.venv
+police/backend/evidence
+police/backend/sample_cameras
+police/backend/models
+police/backend/**/__pycache__
+police/backend/.pytest_cache
+police/backend/.ruff_cache

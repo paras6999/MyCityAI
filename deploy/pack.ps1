@@ -1,6 +1,7 @@
 # Packs everything the server needs into deploy\out (docs/Deploy.md, step 3):
 #   mycityai.tar  - the code at the current commit (commit first!)
 #   models.tar    - the AI model files (*.pt are not in git)
+#   cameras.tar   - the police demo camera clips (not in git)
 #   db.dump + media.tar - only with -WithData: the local database and complaint photos
 # Run from anywhere:  powershell -ExecutionPolicy Bypass -File deploy\pack.ps1 [-WithData]
 param([switch]$WithData)
@@ -15,6 +16,10 @@ try {
     if ($LASTEXITCODE) { throw 'git archive failed' }
     tar -cf "$out\models.tar" municipal/backend/models
     if ($LASTEXITCODE) { throw 'packing the models failed' }
+    # police demo cameras (free Pexels clips, not in git)
+    if (Test-Path police/backend/sample_cameras) {
+        tar -cf "$out\cameras.tar" police/backend/sample_cameras
+    }
 
     if ($WithData) {
         # -f writes the dump inside the container; PowerShell's > would corrupt the binary file

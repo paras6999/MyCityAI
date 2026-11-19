@@ -1,6 +1,6 @@
 #!/bin/sh
-# Creates deploy/.env with random secrets for this VM. Run once on the server from the repo root:
-#   sh deploy/make-env.sh
+# Creates deploy/.env (municipal) and deploy/police.env (police) with random secrets for this VM.
+# Run once on the server from the repo root:   sh deploy/make-env.sh
 set -e
 cd "$(dirname "$0")"
 if [ -f .env ]; then echo "deploy/.env already exists - not touching it"; exit 0; fi
@@ -10,15 +10,37 @@ ip=$(curl -s -H "Metadata-Flavor: Google" \
 host="$(echo "$ip" | tr . -).sslip.io"
 rand() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "$1"; }
 staff=$(rand 12)
+police=$(rand 12)
+bridge=$(rand 32)
 sed -e "s|^PUBLIC_HOST=.*|PUBLIC_HOST=$host|" \
     -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(rand 32)|" \
+    -e "s|^POLICE_DB_PASSWORD=.*|POLICE_DB_PASSWORD=$(rand 32)|" \
     -e "s|^JWT_SECRET=.*|JWT_SECRET=$(rand 48)|" \
     -e "s|^SEED_STAFF_PASSWORD=.*|SEED_STAFF_PASSWORD=$staff|" \
     -e "s|^SENSOR_API_KEY=.*|SENSOR_API_KEY=$(rand 32)|" \
-    -e "s|^BRIDGE_API_KEY=.*|BRIDGE_API_KEY=$(rand 32)|" \
+    -e "s|^BRIDGE_API_KEY=.*|BRIDGE_API_KEY=$bridge|" \
     .env.example > .env
 chmod 600 .env
-echo "Wrote deploy/.env"
+
+# Police secrets: a separate file that only the police container reads.
+cams="CAM-01|Kagal S.T. Stand|16.579176|74.312935|sample_cameras/29199241_busy_intersection_640x360.mp4"
+cams="$cams;CAM-02|NH48 / Kolhapur Road junction|16.581703|74.310971|sample_cameras/27077352_indian_traffic_view_640x360.mp4"
+cams="$cams;CAM-03|Bazar Line Road|16.576245|74.314668|sample_cameras/34394440_india_busy_street_640x360.mp4"
+{
+  echo "APP_ENV=production"
+  echo "JWT_SECRET=$(rand 48)"
+  echo "SEED_PASSWORD=$police"
+  echo "EVIDENCE_KEY=$(head -c 32 /dev/urandom | base64)"
+  echo "EVIDENCE_RETENTION_DAYS=30"
+  echo "BRIDGE_SECRET=$bridge"
+  echo "ANALYTICS_ENABLED=false"
+  echo "CAMERAS=$cams"
+} > police.env
+chmod 600 police.env
+
+echo "Wrote deploy/.env and deploy/police.env"
 echo "  Dashboard:   https://$host"
 echo "  Citizen web: https://app.$host"
-echo "  Staff password (all seeded logins): $staff"
+echo "  Police:      https://police.$host"
+echo "  Staff password (all seeded municipal logins): $staff"
+echo "  Police password (operator, operator2, supervisor, padmin): $police"

@@ -3,6 +3,7 @@
 !deploy/Caddyfile
 !municipal/dashboard/**
 !citizen-app/**
+!police/dashboard/**
 **/node_modules
 **/dist
 **/.expo

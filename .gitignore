@@ -77,3 +77,4 @@ ml/vision/runs/
 
 # --- Deployment packages (deploy/pack.ps1) ---
 deploy/out/
+deploy/police.env

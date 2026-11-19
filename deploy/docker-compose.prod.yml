@@ -8,8 +8,10 @@ services:
       POSTGRES_USER: mycity
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
       POSTGRES_DB: mycity_municipal
+      POLICE_DB_PASSWORD: ${POLICE_DB_PASSWORD:?set POLICE_DB_PASSWORD in deploy/.env}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./db-init:/docker-entrypoint-initdb.d:ro   # creates the separate police database
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U mycity -d mycity_municipal"]
       interval: 5s
@@ -34,6 +36,25 @@ services:
       - media:/data/media
       - model-cache:/root/.cache   # sentence-transformers model, downloaded on first use
 
+  # Police control room: own database user, secrets (deploy/police.env) and web address.
+  # Talks to the municipal backend only through the signed one-way bridge.
+  police:
+    build:
+      context: ..
+      dockerfile: deploy/police.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: police.env
+    environment:
+      DATABASE_URL: postgresql+psycopg://police:${POLICE_DB_PASSWORD}@db:5432/mycity_police
+      CORS_ORIGINS: https://police.${PUBLIC_HOST}
+      MUNICIPAL_BRIDGE_URL: http://backend:8000/api/v1/bridge
+    volumes:
+      - ../police/backend/sample_cameras:/repo/police/backend/sample_cameras:ro
+      - police-evidence:/repo/police/backend/evidence   # encrypted clips only
+
   web:
     build:
       context: ..
@@ -43,6 +64,7 @@ services:
     restart: unless-stopped
     depends_on:
       - backend
+      - police
     environment:
       PUBLIC_HOST: ${PUBLIC_HOST}
     ports:
@@ -59,3 +81,4 @@ volumes:
   model-cache:
   caddy-data:
   caddy-config:
+  police-evidence:

@@ -22,5 +22,5 @@ COPY ml/forecasting/models.json /repo/ml/forecasting/models.json
 COPY municipal/backend /repo/municipal/backend
 
 EXPOSE 8000
-# Bring the database schema up to date, then serve. Caddy in front adds HTTPS.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=*"]
+# Bring the database schema up to date, create wards + staff accounts (idempotent), then serve. Caddy in front adds HTTPS.
+CMD ["sh", "-c", "alembic upgrade head && python -m app.seed && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=*"]

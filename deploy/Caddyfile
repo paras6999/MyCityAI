@@ -28,3 +28,19 @@ app.{$PUBLIC_HOST} {
 		file_server
 	}
 }
+
+# Police control room (separate system; live view streams through, nothing is cached)
+police.{$PUBLIC_HOST} {
+	@api path /api/* /ws/*
+	handle @api {
+		reverse_proxy police:9000 {
+			flush_interval -1
+		}
+	}
+	handle {
+		encode zstd gzip
+		root * /srv/police
+		try_files {path} /index.html
+		file_server
+	}
+}
