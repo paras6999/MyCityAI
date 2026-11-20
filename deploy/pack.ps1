@@ -16,6 +16,10 @@ try {
     if ($LASTEXITCODE) { throw 'git archive failed' }
     tar -cf "$out\models.tar" municipal/backend/models
     if ($LASTEXITCODE) { throw 'packing the models failed' }
+    # police models (COCO + trained accident model, not in git)
+    if (Test-Path police/backend/models) {
+        tar -cf "$out\police-models.tar" police/backend/models
+    }
     # police demo cameras (free Pexels clips, not in git)
     if (Test-Path police/backend/sample_cameras) {
         tar -cf "$out\cameras.tar" police/backend/sample_cameras

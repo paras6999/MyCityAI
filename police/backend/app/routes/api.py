@@ -82,9 +82,7 @@ def login(body: LoginIn, db: DB, request: Request):
     user = db.scalar(select(User).where(User.username == body.username))
     ip = _ip(request)
     if user and user.is_active and user.locked_until:
-        locked = (
-            user.locked_until if user.locked_until.tzinfo else user.locked_until.replace(tzinfo=UTC)
-        )
+        locked = user.locked_until if user.locked_until.tzinfo else user.locked_until.replace(tzinfo=UTC)
         if locked > now:
             audit.record(db, "login.locked", actor=user, ip=ip)
             raise APIError(423, "ACCOUNT_LOCKED", "Too many wrong passwords. Try again later.")
@@ -167,9 +165,7 @@ def list_alerts(
     if camera_id:
         stmt = stmt.where(Alert.camera_id == camera_id)
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
-    rows = db.scalars(
-        stmt.order_by(Alert.id.desc()).offset((page - 1) * page_size).limit(page_size)
-    )
+    rows = db.scalars(stmt.order_by(Alert.id.desc()).offset((page - 1) * page_size).limit(page_size))
     return {
         "items": [alert_out(a) for a in rows],
         "page": page,
@@ -205,9 +201,7 @@ def simulate_alert(body: SimulateIn, db: DB, user: Supervisor):
     return alert_out(_get(db, Alert, alert.id, "Alert"))
 
 
-@router.post(
-    "/alerts/{alert_id}/evidence-request", status_code=201, response_model=EvidenceRequestOut
-)
+@router.post("/alerts/{alert_id}/evidence-request", status_code=201, response_model=EvidenceRequestOut)
 def request_evidence(alert_id: int, body: EvidenceRequestIn, db: DB, user: Staff):
     alert = _get(db, Alert, alert_id, "Alert")
     req = evidence.request_clip(db, alert, user, body.reason.strip())
@@ -317,9 +311,7 @@ def send_stats(body: StatsIn, db: DB, user: Admin):
 
 @router.get("/audit-log", response_model=dict)
 def audit_log(db: DB, user: Supervisor, page: Annotated[int, Query(ge=1)] = 1):
-    rows = db.scalars(
-        select(AuditLog).order_by(AuditLog.id.desc()).offset((page - 1) * 50).limit(50)
-    )
+    rows = db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).offset((page - 1) * 50).limit(50))
     total = db.scalar(select(func.count(AuditLog.id)))
     return {"items": [AuditOut.model_validate(r) for r in rows], "page": page, "total": total}
 

@@ -47,13 +47,20 @@ class Settings(BaseSettings):
     analytics_fps: float = 4.0
     yolo_model: str = "models/yolov8n-coco.pt"
     # Thresholds for text alerts (per camera, sustained for `alert_sustain_seconds`)
-    congestion_vehicles: int = 10
+    congestion_vehicles: int = 6
+    # 'slow' = median vehicle movement below this many pixels per second (640 px wide image)
+    slow_pixels_per_second: float = 12.0
     crowd_people: int = 15
     alert_sustain_seconds: int = 8
     alert_cooldown_minutes: int = 5
     # Experimental rule (two overlapping, stopped vehicles). Off by default: stopped traffic at a
     # signal looks the same. Use the dashboard's 'Simulate' button to demo an accident.
     accident_rule: bool = False
+    # Trained accident detector (ml/police/kaggle-accident). Empty = not used.
+    accident_model: str = ""
+    accident_classes: str = "accident"  # class names that mean an accident, comma-separated
+    accident_threshold: float = 0.5
+    accident_every_seconds: float = 2.0  # run the accident model this often per camera
     cameras: str = ""
 
     @property

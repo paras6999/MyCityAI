@@ -1,16 +1,17 @@
 # Police control-room backend for the online demo. Build context = repo root.
-# Live YOLO analytics is OFF online (ANALYTICS_ENABLED=false in deploy/police.env): cameras play,
-# drills, evidence and the bridge work. Full analytics runs on a bigger server or the laptop.
+# Live analytics at a low frame rate (ANALYTICS_FPS in deploy/police.env): COCO YOLO for vehicles and
+# people, plus the trained accident model (models/accident-yolov8n.pt). CPU-only PyTorch.
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libglib2.0-0 \
+ && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /repo/police/backend
-COPY police/backend/requirements.txt ./
-RUN pip install -r requirements.txt
+COPY police/backend/requirements.txt police/backend/requirements-ml.txt ./
+RUN pip install -r requirements.txt \
+ && pip install -r requirements-ml.txt --extra-index-url https://download.pytorch.org/whl/cpu
 COPY police/backend ./
 
 EXPOSE 9000

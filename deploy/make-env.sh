@@ -23,9 +23,10 @@ sed -e "s|^PUBLIC_HOST=.*|PUBLIC_HOST=$host|" \
 chmod 600 .env
 
 # Police secrets: a separate file that only the police container reads.
-cams="CAM-01|Kagal S.T. Stand|16.579176|74.312935|sample_cameras/29199241_busy_intersection_640x360.mp4"
-cams="$cams;CAM-02|NH48 / Kolhapur Road junction|16.581703|74.310971|sample_cameras/27077352_indian_traffic_view_640x360.mp4"
-cams="$cams;CAM-03|Bazar Line Road|16.576245|74.314668|sample_cameras/34394440_india_busy_street_640x360.mp4"
+cams="CAM-01|Kagal S.T. Stand|16.579176|74.312935|sample_cameras/3148319_cars_stuck_in_traffic_640x360.mp4"
+cams="$cams;CAM-02|NH48 / Kolhapur Road junction|16.581703|74.310971|sample_cameras/12901485_accident_on_highway_640x360.mp4"
+cams="$cams;CAM-03|Bazar Line Road|16.576245|74.314668|sample_cameras/29199241_busy_intersection_640x360.mp4"
+cams="$cams;CAM-04|Kolhapur Road, Kagal|16.566379|74.316505|sample_cameras/3974558_wrecked_car_street_640x360.mp4"
 {
   echo "APP_ENV=production"
   echo "JWT_SECRET=$(rand 48)"
@@ -33,7 +34,9 @@ cams="$cams;CAM-03|Bazar Line Road|16.576245|74.314668|sample_cameras/34394440_i
   echo "EVIDENCE_KEY=$(head -c 32 /dev/urandom | base64)"
   echo "EVIDENCE_RETENTION_DAYS=30"
   echo "BRIDGE_SECRET=$bridge"
-  echo "ANALYTICS_ENABLED=false"
+  echo "ANALYTICS_ENABLED=true"
+  echo "ANALYTICS_FPS=1"
+  echo "ACCIDENT_MODEL=models/accident-yolov8n.pt"
   echo "CAMERAS=$cams"
 } > police.env
 chmod 600 police.env

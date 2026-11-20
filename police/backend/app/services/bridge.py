@@ -134,9 +134,7 @@ def monthly_stats(db: Session, period: str, include_simulated: bool = False) -> 
         if a.status == "dismissed":  # false alarms are not statistics
             continue
         hour = (
-            (a.created_at if a.created_at.tzinfo else a.created_at.replace(tzinfo=UTC))
-            .astimezone(IST)
-            .hour
+            (a.created_at if a.created_at.tzinfo else a.created_at.replace(tzinfo=UTC)).astimezone(IST).hour
         )
         if a.type == "accident":
             accident_hours[a.camera_id][hour] += 1

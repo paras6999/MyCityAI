@@ -53,15 +53,11 @@ def test_crowd_and_accident_rule_is_off_by_default():
 def test_login_lockout_and_audit(client, db):
     for _ in range(5):
         assert (
-            client.post(
-                "/api/v1/auth/login", json={"username": "operator", "password": "x"}
-            ).status_code
+            client.post("/api/v1/auth/login", json={"username": "operator", "password": "x"}).status_code
             == 401
         )
     assert (
-        client.post(
-            "/api/v1/auth/login", json={"username": "operator", "password": "test-pass"}
-        ).status_code
+        client.post("/api/v1/auth/login", json={"username": "operator", "password": "test-pass"}).status_code
         == 423
     )
     actions = [r.action for r in db.query(AuditLog)]
@@ -92,10 +88,7 @@ def test_evidence_needs_a_reason_and_another_persons_approval(client, db, tmp_pa
 
     # operators cannot approve; nobody approves their own request
     assert (
-        client.post(
-            f"/api/v1/evidence-requests/{req['id']}/approve", json={}, headers=op
-        ).status_code
-        == 403
+        client.post(f"/api/v1/evidence-requests/{req['id']}/approve", json={}, headers=op).status_code == 403
     )
     sup_req = client.post(  # a supervisor's own request on another alert
         f"/api/v1/alerts/{raise_alert().id}/evidence-request",
@@ -103,9 +96,7 @@ def test_evidence_needs_a_reason_and_another_persons_approval(client, db, tmp_pa
         headers=sup,
     ).json()
     assert (
-        client.post(
-            f"/api/v1/evidence-requests/{sup_req['id']}/approve", json={}, headers=sup
-        ).status_code
+        client.post(f"/api/v1/evidence-requests/{sup_req['id']}/approve", json={}, headers=sup).status_code
         == 403
     )
 
@@ -114,9 +105,7 @@ def test_evidence_needs_a_reason_and_another_persons_approval(client, db, tmp_pa
     ).json()
     stored = db.get(EvidenceClip, clip["id"])
     blob = (tmp_path / stored.file_name).read_bytes()
-    assert (
-        not blob.startswith(b"\x00\x00\x00") and b"ftyp" not in blob[:64]
-    )  # encrypted, not an mp4
+    assert not blob.startswith(b"\x00\x00\x00") and b"ftyp" not in blob[:64]  # encrypted, not an mp4
     video = client.get(f"/api/v1/evidence/{clip['id']}", headers=sup)
     assert video.status_code == 200 and b"ftyp" in video.content[:64]
     assert client.get(f"/api/v1/evidence/{clip['id']}", headers=op).status_code == 403
@@ -132,16 +121,12 @@ def test_rejected_or_forgotten_video_is_never_written(client, db, tmp_path):
     req = client.post(
         f"/api/v1/alerts/{alert.id}/evidence-request", json={"reason": "Check it"}, headers=op
     ).json()
-    client.post(
-        f"/api/v1/evidence-requests/{req['id']}/reject", json={"note": "No offence"}, headers=sup
-    )
+    client.post(f"/api/v1/evidence-requests/{req['id']}/reject", json={"note": "No offence"}, headers=sup)
     assert list(tmp_path.iterdir()) == []
     assert evidence.holds.get(alert.id) is None
 
     gone = raise_alert(frames=False)  # nothing in memory
-    r = client.post(
-        f"/api/v1/alerts/{gone.id}/evidence-request", json={"reason": "Too late"}, headers=op
-    )
+    r = client.post(f"/api/v1/alerts/{gone.id}/evidence-request", json={"reason": "Too late"}, headers=op)
     assert r.json()["error"]["code"] == "EVIDENCE_GONE"
 
 
@@ -153,9 +138,7 @@ def test_clips_are_deleted_after_retention(client, db, tmp_path):
     req = client.post(
         f"/api/v1/alerts/{alert.id}/evidence-request", json={"reason": "Accident"}, headers=op
     ).json()
-    clip = client.post(
-        f"/api/v1/evidence-requests/{req['id']}/approve", json={}, headers=sup
-    ).json()
+    clip = client.post(f"/api/v1/evidence-requests/{req['id']}/approve", json={}, headers=sup).json()
     stored = db.get(EvidenceClip, clip["id"])
     stored.expires_at = datetime.now(UTC) - timedelta(minutes=1)
     db.commit()
@@ -202,9 +185,7 @@ def test_monthly_stats_are_counts_only(client, db, sent):
     db.commit()
     period = datetime.now(UTC).astimezone().strftime("%Y-%m")
     admin = token(client, "padmin")
-    preview = client.get(
-        "/api/v1/bridge/stats-preview", params={"period": period}, headers=admin
-    ).json()
+    preview = client.get("/api/v1/bridge/stats-preview", params={"period": period}, headers=admin).json()
     assert preview["accident_hotspots"][0]["accidents"] == 1
     assert preview["congestion"][0] == {
         "road": "Kagal S.T. Stand",
@@ -213,3 +194,20 @@ def test_monthly_stats_are_counts_only(client, db, sent):
     }
     msg = client.post("/api/v1/bridge/stats", json={"period": period}, headers=admin).json()
     assert msg["ok"] is True and sent[-1][0] == "stats"
+
+
+def test_congestion_uses_pixels_per_second_and_accident_model_fires_fast():
+    rules = Rules(sustain_s=8, cooldown_s=300, vehicles=6, people=15, slow_pps=12)
+    jam = Observation(vehicles=8, people=0, moving_px=2.3, speed_kmph=1.7, moving_pps=9.2)
+    flowing = Observation(vehicles=8, people=0, moving_px=12.0, speed_kmph=8.6, moving_pps=24.0)
+    assert rules.check(flowing, 0) == [] and rules.check(flowing, 20) == []
+    rules.check(jam, 30)
+    assert [f[0] for f in rules.check(jam, 39)] == ["congestion"]
+
+    crash = Observation(vehicles=1, people=0, moving_px=None, speed_kmph=None, accident_conf=0.82)
+    rules.check(crash, 50)
+    fired = rules.check(crash, 53.5)  # model detections need ~3 s, not the full 8 s
+    assert fired[0][0] == "accident" and fired[0][1] == 0.82
+    assert fired[0][2]["source"] == "accident model"
+    weak = Observation(vehicles=1, people=0, moving_px=None, speed_kmph=None, accident_conf=0.3)
+    assert Rules(0, 0, 6, 15).check(weak, 1) == []

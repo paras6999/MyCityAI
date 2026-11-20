@@ -187,9 +187,7 @@ def decide(db: Session, req: EvidenceRequest, user: User, approve: bool, note: s
 
 def read_clip(db: Session, clip: EvidenceClip, user: User, ip: str | None) -> bytes:
     if clip.deleted_at is not None:
-        raise APIError(
-            410, "EVIDENCE_DELETED", "This clip passed its retention period and was deleted"
-        )
+        raise APIError(410, "EVIDENCE_DELETED", "This clip passed its retention period and was deleted")
     data = decrypt((evidence_dir() / clip.file_name).read_bytes())
     if hashlib.sha256(data).hexdigest() != clip.sha256:
         raise APIError(500, "EVIDENCE_TAMPERED", "The clip does not match its fingerprint")

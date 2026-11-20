@@ -41,6 +41,9 @@ class Observation:
     moving_px: float | None  # median vehicle movement between samples, pixels
     speed_kmph: float | None
     boxes: list = field(default_factory=list)  # (x1, y1, x2, y2, cls, still)
+    moving_pps: float | None = None  # the same movement in pixels per second
+    accident_conf: float | None = None  # trained accident model, highest confidence
+    accident_boxes: list = field(default_factory=list)  # (x1, y1, x2, y2, conf)
 
 
 AlertCallback = Callable[[str, str, float, dict, list[Frame], bool], None]
@@ -58,21 +61,28 @@ class Rules:
     """Sustained conditions -> one alert, then a cooldown (pure logic, unit-tested)."""
 
     def __init__(
-        self, sustain_s: float, cooldown_s: float, vehicles: int, people: int, accident=False
-    ):
+        self, sustain_s: float, cooldown_s: float, vehicles: int, people: int, accident=False,
+        slow_pps: float = 12.0, accident_threshold: float = 0.5,
+    ):  # fmt: skip
         self.sustain_s, self.cooldown_s = sustain_s, cooldown_s
         self.accident = accident
+        self.slow_pps, self.accident_threshold = slow_pps, accident_threshold
         self.vehicles, self.people = vehicles, people
         self.since: dict[str, float | None] = {"congestion": None, "crowd": None, "accident": None}
         self.last_alert: dict[str, float] = {}
 
     def check(self, obs: Observation, now: float) -> list[tuple[str, float, dict]]:
-        slow = obs.moving_px is not None and obs.moving_px < 2.5
+        if obs.moving_pps is not None:
+            slow = obs.moving_pps < self.slow_pps
+        else:
+            slow = obs.moving_px is not None and obs.moving_px < 2.5
+        model_accident = obs.accident_conf is not None and obs.accident_conf >= self.accident_threshold
         conditions = {
             "congestion": obs.vehicles >= self.vehicles and slow,
             "crowd": obs.people >= self.people,
             # experimental: two overlapping vehicles that both stopped, while it is not a jam
-            "accident": self.accident
+            "accident": model_accident
+            or self.accident
             and (not slow or obs.vehicles < self.vehicles)
             and any(
                 a[5] and b[5] and iou(a, b) > 0.3
@@ -88,7 +98,9 @@ class Rules:
                 continue
             if self.since[kind] is None:
                 self.since[kind] = now
-            sustained = now - self.since[kind] >= self.sustain_s
+            # the trained accident model needs less time: two detections a few seconds apart
+            need = min(self.sustain_s, 3.0) if kind == "accident" and model_accident else self.sustain_s
+            sustained = now - self.since[kind] >= need
             cooled = now - self.last_alert.get(kind, -math.inf) >= self.cooldown_s
             if sustained and cooled:
                 self.last_alert[kind] = now
@@ -98,8 +110,10 @@ class Rules:
                 confidence = {
                     "congestion": min(0.99, 0.6 + 0.03 * (obs.vehicles - self.vehicles)),
                     "crowd": min(0.99, 0.6 + 0.02 * (obs.people - self.people)),
-                    "accident": 0.5,  # experimental rule
+                    "accident": obs.accident_conf if model_accident else 0.5,
                 }[kind]
+                if kind == "accident":
+                    details["source"] = "accident model" if model_accident else "experimental rule"
                 fired.append((kind, round(confidence, 2), details))
         return fired
 
@@ -113,6 +127,18 @@ class Detector:
         self.model = YOLO(model_path)
         self.lock = threading.Lock()
 
+    def detect_named(self, frame, names: set[str], conf: float):
+        """Boxes of the given class names (trained accident model): (x1, y1, x2, y2, conf)."""
+        with self.lock:
+            result = self.model.predict(frame, imgsz=640, conf=conf, verbose=False)[0]
+        out = []
+        for box, cls, c in zip(
+            result.boxes.xyxy.tolist(), result.boxes.cls.tolist(), result.boxes.conf.tolist(), strict=False
+        ):
+            if str(self.model.names[int(cls)]).lower() in names:
+                out.append((*box, float(c)))
+        return out
+
     def detect(self, frame):
         with self.lock:
             result = self.model.predict(
@@ -125,10 +151,18 @@ class Detector:
 
 
 class CameraWorker(threading.Thread):
-    def __init__(self, cam: CameraConfig, detector: Detector | None, on_alert: AlertCallback):
+    def __init__(
+        self, cam: CameraConfig, detector: Detector | None, on_alert: AlertCallback,
+        accident_detector: Detector | None = None,
+    ):  # fmt: skip
         super().__init__(name=f"camera-{cam.id}", daemon=True)
         s = get_settings()
         self.cam, self.detector, self.on_alert = cam, detector, on_alert
+        self.accident_detector = accident_detector
+        self.accident_names = {n.strip().lower() for n in s.accident_classes.split(",") if n.strip()}
+        self.accident_threshold = s.accident_threshold
+        self.accident_every = s.accident_every_seconds
+        self._accident: tuple[float, float | None, list] = (0.0, None, [])  # at, conf, boxes
         self.fps = s.analytics_fps
         self.buffer: deque[Frame] = deque(maxlen=max(1, int(s.buffer_seconds * self.fps)))
         self.latest: Frame | None = None
@@ -136,6 +170,7 @@ class CameraWorker(threading.Thread):
         self.rules = Rules(
             s.alert_sustain_seconds, s.alert_cooldown_minutes * 60,
             s.congestion_vehicles, s.crowd_people, s.accident_rule,
+            s.slow_pixels_per_second, s.accident_threshold,
         )  # fmt: skip
         self.online = False
         self.stop_event = threading.Event()
@@ -175,6 +210,10 @@ class CameraWorker(threading.Thread):
         for x1, y1, x2, y2, cls, _ in obs.boxes:
             colour = (80, 200, 255) if cls == PERSON else (60, 220, 120)
             cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), colour, 1)
+        for x1, y1, x2, y2, conf in obs.accident_boxes:
+            cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), (38, 38, 220), 2)
+            cv2.putText(frame, f"ACCIDENT {conf:.2f}", (int(x1), max(34, int(y1) - 4)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.45, (38, 38, 220), 1)  # fmt: skip
         stamp = datetime.now(UTC).astimezone().strftime("%d-%m %H:%M:%S")
         text = f"{self.cam.id}  vehicles {obs.vehicles}  people {obs.people}  {stamp}"
         cv2.rectangle(frame, (0, 0), (frame.shape[1], 22), (17, 26, 46), -1)
@@ -185,9 +224,7 @@ class CameraWorker(threading.Thread):
         import cv2
 
         source = (
-            str(get_settings().path(self.cam.source))
-            if "://" not in self.cam.source
-            else self.cam.source
+            str(get_settings().path(self.cam.source)) if "://" not in self.cam.source else self.cam.source
         )
         while not self.stop_event.is_set():
             cap = cv2.VideoCapture(source)
@@ -210,6 +247,16 @@ class CameraWorker(threading.Thread):
                 if index % step:
                     continue
                 boxes = self.detector.detect(frame) if self.detector else []
+                if self.accident_detector and time.time() - self._accident[0] >= self.accident_every:
+                    found = self.accident_detector.detect_named(
+                        frame, self.accident_names, self.accident_threshold
+                    )
+                    best = max((b[4] for b in found), default=None)
+                    self._accident = (time.time(), best, found)
+                # a detection counts until the next accident-model run
+                fresh = time.time() - self._accident[0] <= self.accident_every * 1.5
+                accident_conf = self._accident[1] if fresh else None
+                accident_boxes = self._accident[2] if fresh else []
                 moving, flagged = self._movement(boxes)
                 speed = moving * METRES_PER_PIXEL * self.fps * 3.6 if moving is not None else None
                 obs = Observation(
@@ -218,20 +265,19 @@ class CameraWorker(threading.Thread):
                     moving_px=moving,
                     speed_kmph=speed,
                     boxes=flagged,
+                    moving_pps=moving * self.fps if moving is not None else None,
+                    accident_conf=accident_conf,
+                    accident_boxes=accident_boxes,
                 )
                 self.observation = obs
-                ok, jpeg = cv2.imencode(
-                    ".jpg", self._annotate(frame, obs), [cv2.IMWRITE_JPEG_QUALITY, 70]
-                )
+                ok, jpeg = cv2.imencode(".jpg", self._annotate(frame, obs), [cv2.IMWRITE_JPEG_QUALITY, 70])
                 if ok:
                     shot = Frame(time.time(), jpeg.tobytes())
                     self.latest = shot
                     self.buffer.append(shot)
                 for kind, confidence, details in self.rules.check(obs, time.time()):
                     try:
-                        self.on_alert(
-                            self.cam.id, kind, confidence, details, self.snapshot(), False
-                        )
+                        self.on_alert(self.cam.id, kind, confidence, details, self.snapshot(), False)
                     except Exception:
                         logger.exception("Camera %s: alert handling failed", self.cam.id)
                 # keep roughly real time for a file source
@@ -252,13 +298,24 @@ class CameraManager:
                 detector = Detector(str(settings.path(settings.yolo_model)))
             except Exception:
                 logger.exception("YOLO not available: cameras run without detection")
+        accident = None
+        if settings.analytics_enabled and settings.accident_model:
+            path = settings.path(settings.accident_model)
+            if path.exists():
+                try:
+                    accident = Detector(str(path))
+                except Exception:
+                    logger.exception("Accident model could not be loaded")
+            else:
+                logger.warning("ACCIDENT_MODEL %s not found: accident model off", path)
         for cam in settings.camera_list:
-            worker = CameraWorker(cam, detector, on_alert)
+            worker = CameraWorker(cam, detector, on_alert, accident)
             self.workers[cam.id] = worker
             worker.start()
         logger.info(
-            "Started %d camera(s), detection %s", len(self.workers), "on" if detector else "off"
-        )
+            "Started %d camera(s), detection %s, accident model %s",
+            len(self.workers), "on" if detector else "off", "on" if accident else "off",
+        )  # fmt: skip
 
     def stop(self) -> None:
         for worker in self.workers.values():

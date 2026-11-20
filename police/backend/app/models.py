@@ -76,9 +76,7 @@ class Alert(Base):
 class EvidenceRequest(Base):
     __tablename__ = "evidence_requests"
     __table_args__ = (
-        CheckConstraint(
-            _in("status", ("pending", "approved", "rejected", "expired")), name="status_valid"
-        ),
+        CheckConstraint(_in("status", ("pending", "approved", "rejected", "expired")), name="status_valid"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
