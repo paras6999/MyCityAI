@@ -99,7 +99,7 @@ class Rules:
             if self.since[kind] is None:
                 self.since[kind] = now
             # the trained accident model needs less time: two detections a few seconds apart
-            need = min(self.sustain_s, 3.0) if kind == "accident" and model_accident else self.sustain_s
+            need = 0.0 if kind == "accident" and model_accident else self.sustain_s
             sustained = now - self.since[kind] >= need
             cooled = now - self.last_alert.get(kind, -math.inf) >= self.cooldown_s
             if sustained and cooled:
@@ -158,7 +158,10 @@ class CameraWorker(threading.Thread):
         super().__init__(name=f"camera-{cam.id}", daemon=True)
         s = get_settings()
         self.cam, self.detector, self.on_alert = cam, detector, on_alert
-        self.accident_detector = accident_detector
+        allowed = {c.strip() for c in s.accident_cameras.split(",") if c.strip()}
+        self.accident_detector = accident_detector if not allowed or cam.id in allowed else None
+        self.accident_min_hits = s.accident_min_hits
+        self._accident_hits = 0
         self.accident_names = {n.strip().lower() for n in s.accident_classes.split(",") if n.strip()}
         self.accident_threshold = s.accident_threshold
         self.accident_every = s.accident_every_seconds
@@ -252,6 +255,10 @@ class CameraWorker(threading.Thread):
                         frame, self.accident_names, self.accident_threshold
                     )
                     best = max((b[4] for b in found), default=None)
+                    self._accident_hits = self._accident_hits + 1 if best is not None else 0
+                    # report only after enough detections in a row
+                    if self._accident_hits < self.accident_min_hits:
+                        best = None
                     self._accident = (time.time(), best, found)
                 # a detection counts until the next accident-model run
                 fresh = time.time() - self._accident[0] <= self.accident_every * 1.5

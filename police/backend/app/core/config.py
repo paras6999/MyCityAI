@@ -60,7 +60,12 @@ class Settings(BaseSettings):
     accident_model: str = ""
     accident_classes: str = "accident"  # class names that mean an accident, comma-separated
     accident_threshold: float = 0.5
-    accident_every_seconds: float = 2.0  # run the accident model this often per camera
+    accident_every_seconds: float = 1.0  # run the accident model this often per camera
+    # Detections in a row before an accident alert (one passing frame is not enough)
+    accident_min_hits: int = 3
+    # Cameras where the accident model is switched on after testing (empty = all cameras).
+    # Dense traffic can look like an accident to the v1 model, so it is enabled per camera.
+    accident_cameras: str = ""
     cameras: str = ""
 
     @property

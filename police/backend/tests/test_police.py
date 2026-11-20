@@ -196,7 +196,7 @@ def test_monthly_stats_are_counts_only(client, db, sent):
     assert msg["ok"] is True and sent[-1][0] == "stats"
 
 
-def test_congestion_uses_pixels_per_second_and_accident_model_fires_fast():
+def test_congestion_uses_pixels_per_second_and_confirmed_accident_fires_at_once():
     rules = Rules(sustain_s=8, cooldown_s=300, vehicles=6, people=15, slow_pps=12)
     jam = Observation(vehicles=8, people=0, moving_px=2.3, speed_kmph=1.7, moving_pps=9.2)
     flowing = Observation(vehicles=8, people=0, moving_px=12.0, speed_kmph=8.6, moving_pps=24.0)
@@ -205,8 +205,7 @@ def test_congestion_uses_pixels_per_second_and_accident_model_fires_fast():
     assert [f[0] for f in rules.check(jam, 39)] == ["congestion"]
 
     crash = Observation(vehicles=1, people=0, moving_px=None, speed_kmph=None, accident_conf=0.82)
-    rules.check(crash, 50)
-    fired = rules.check(crash, 53.5)  # model detections need ~3 s, not the full 8 s
+    fired = rules.check(crash, 50)  # already confirmed by N detections in a row: no extra wait
     assert fired[0][0] == "accident" and fired[0][1] == 0.82
     assert fired[0][2]["source"] == "accident model"
     weak = Observation(vehicles=1, people=0, moving_px=None, speed_kmph=None, accident_conf=0.3)
