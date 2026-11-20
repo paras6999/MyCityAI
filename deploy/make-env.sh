@@ -39,6 +39,7 @@ cams="$cams;CAM-04|Kolhapur Road, Kagal|16.566379|74.316505|sample_cameras/39745
   echo "ACCIDENT_MODEL=models/accident-yolov8n.pt"
   echo "ACCIDENT_CAMERAS=CAM-04"
   echo "ACCIDENT_THRESHOLD=0.6"
+  echo "ALERT_COOLDOWN_MINUTES=20"
   echo "CAMERAS=$cams"
 } > police.env
 chmod 600 police.env
