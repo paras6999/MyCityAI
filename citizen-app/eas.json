@@ -10,7 +10,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://REPLACE-WITH-PUBLIC-HOST/api/v1",
+        "EXPO_PUBLIC_API_URL": "https://34-100-186-76.sslip.io/api/v1",
         "EXPO_PUBLIC_CITY_NAME": "Kagal"
       }
     },
@@ -19,7 +19,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://REPLACE-WITH-PUBLIC-HOST/api/v1",
+        "EXPO_PUBLIC_API_URL": "https://34-100-186-76.sslip.io/api/v1",
         "EXPO_PUBLIC_CITY_NAME": "Kagal"
       }
     }
