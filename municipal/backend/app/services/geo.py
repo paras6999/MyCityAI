@@ -107,4 +107,12 @@ def locate(lat: float, lng: float) -> WardHit | None:
                 nearest = (distance, shape)
     if nearest and nearest[0] <= OUTSIDE_TOLERANCE_M:
         return WardHit(nearest[1].number, nearest[0], False)
+    from app.core.config import get_settings
+
+    if get_settings().demo_any_location and shapes:
+        # Demo only (DEMO_ANY_LOCATION=true): a report from anywhere goes to the nearest ward,
+        # flagged as outside (inside=False), so the app can be shown away from the city.
+        distance, shape = min(((_edge_distance_m(lng, lat, s.ring), s) for s in shapes),
+                              key=lambda pair: pair[0])  # fmt: skip
+        return WardHit(shape.number, distance, False)
     return None

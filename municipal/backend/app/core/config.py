@@ -62,6 +62,9 @@ class Settings(BaseSettings):
     # Deployment rule: photos must be taken with the camera on the spot, geotagged and recent.
     # false = check and record problems but accept (development / testing with gallery photos)
     require_live_photos: bool = False
+    # Demo only: accept complaints from outside the city limits and file them under the nearest
+    # ward (to show the app away from the city). Keep false in real use.
+    demo_any_location: bool = False
     max_photo_age_minutes: int = 15
     # 30 m: close to a ward line a vaguer fix could put the complaint in the wrong ward
     max_gps_accuracy_m: int = 30

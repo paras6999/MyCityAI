@@ -81,6 +81,21 @@ def test_complaint_outside_city_is_rejected(client):
         assert response.json()["error"]["code"] == "OUTSIDE_CITY_LIMITS"
 
 
+def test_demo_mode_files_an_outside_report_under_the_nearest_ward(client, monkeypatch):
+    from app.core.config import get_settings
+
+    far_away = {"lat": "18.5204", "lng": "73.8567"}  # Pune, ~200 km away
+    assert geo.locate(18.5204, 73.8567) is None
+    monkeypatch.setattr(get_settings(), "demo_any_location", True)
+    hit = geo.locate(18.5204, 73.8567)
+    assert hit is not None and hit.inside is False
+    created = submit(client, citizen_token(client), category="pothole", **far_away)
+    detail = client.get(
+        f"/api/v1/staff/complaints/{created['id']}", headers=staff(client, "officer.roads")
+    ).json()
+    assert detail["location"]["ward_id"] is not None and detail["ward_check"]["near_border"] is True
+
+
 def test_complaint_gets_ward_from_boundaries_and_border_flag(client):
     token = citizen_token(client)
     middle = submit(client, token, category="pothole")
