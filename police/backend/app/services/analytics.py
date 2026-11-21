@@ -170,6 +170,9 @@ class CameraWorker(threading.Thread):
         self._accident: tuple[float, float | None, list] = (0.0, None, [])  # at, conf, boxes
         self.fps = s.analytics_fps
         self.buffer: deque[Frame] = deque(maxlen=max(1, int(s.buffer_seconds * self.fps)))
+        self.display_fps = max(self.fps, s.display_fps)
+        self.display_max_width = s.display_max_width
+        self.viewed_at = 0.0  # last time a live view asked for a frame
         self.latest: Frame | None = None
         self.observation: Observation | None = None
         self.rules = Rules(
@@ -225,6 +228,21 @@ class CameraWorker(threading.Thread):
         cv2.putText(frame, text, (6, 16), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (226, 232, 240), 1)
         return frame
 
+    def _publish(self, cv2, frame, obs: Observation, keep: bool) -> None:
+        """Annotate, shrink for the live view, JPEG-encode. `keep` = also into the RAM buffer
+        (analysed frames only, so the evidence buffer stays small)."""
+        frame = self._annotate(frame, obs)
+        if frame.shape[1] > self.display_max_width:
+            scale = self.display_max_width / frame.shape[1]
+            frame = cv2.resize(frame, (self.display_max_width, int(frame.shape[0] * scale)),
+                               interpolation=cv2.INTER_AREA)  # fmt: skip
+        ok, jpeg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 70])
+        if ok:
+            shot = Frame(time.time(), jpeg.tobytes())
+            self.latest = shot
+            if keep:
+                self.buffer.append(shot)
+
     def run(self) -> None:
         import cv2
 
@@ -240,16 +258,28 @@ class CameraWorker(threading.Thread):
                 continue
             self.online = True
             video_fps = cap.get(cv2.CAP_PROP_FPS) or 25
-            step = max(1, round(video_fps / self.fps))
-            index = 0
+            # Show frames at display_fps; run the AI on every `analyse_every`-th shown frame.
+            step = max(1, round(video_fps / self.display_fps))
+            analyse_every = max(1, round(self.display_fps / self.fps))
+            index = shown = 0
             while not self.stop_event.is_set():
                 started = time.time()
+                index += 1
+                if index % step:
+                    if not cap.grab():  # skipped frame: no need to decode it
+                        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)  # loop the sample video
+                    continue
                 ok, frame = cap.read()
                 if not ok:
                     cap.set(cv2.CAP_PROP_POS_FRAMES, 0)  # loop the sample video
                     continue
-                index += 1
-                if index % step:
+                analyse = shown % analyse_every == 0
+                shown += 1
+                if not analyse:
+                    # in-between frame: only for the live view, and only if someone watches
+                    if self.observation is not None and time.time() - self.viewed_at < 5:
+                        self._publish(cv2, frame, self.observation, keep=False)
+                    self.stop_event.wait(max(0.0, 1 / self.display_fps - (time.time() - started)))
                     continue
                 boxes = self.detector.detect(frame) if self.detector else []
                 if self.accident_detector and time.time() - self._accident[0] >= self.accident_every:
@@ -279,18 +309,14 @@ class CameraWorker(threading.Thread):
                     accident_boxes=accident_boxes,
                 )
                 self.observation = obs
-                ok, jpeg = cv2.imencode(".jpg", self._annotate(frame, obs), [cv2.IMWRITE_JPEG_QUALITY, 70])
-                if ok:
-                    shot = Frame(time.time(), jpeg.tobytes())
-                    self.latest = shot
-                    self.buffer.append(shot)
+                self._publish(cv2, frame, obs, keep=True)
                 for kind, confidence, details in self.rules.check(obs, time.time()):
                     try:
                         self.on_alert(self.cam.id, kind, confidence, details, self.snapshot(), False)
                     except Exception:
                         logger.exception("Camera %s: alert handling failed", self.cam.id)
                 # keep roughly real time for a file source
-                self.stop_event.wait(max(0.0, 1 / self.fps - (time.time() - started)))
+                self.stop_event.wait(max(0.0, 1 / self.display_fps - (time.time() - started)))
             cap.release()
         self.online = False
 

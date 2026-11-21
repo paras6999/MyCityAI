@@ -45,6 +45,10 @@ class Settings(BaseSettings):
 
     analytics_enabled: bool = True
     analytics_fps: float = 4.0
+    # Live view frame rate (only while someone is watching). The AI still runs at analytics_fps,
+    # so a smooth picture does not cost model time.
+    display_fps: float = 8.0
+    display_max_width: int = 960
     yolo_model: str = "models/yolov8n-coco.pt"
     # Thresholds for text alerts (per camera, sustained for `alert_sustain_seconds`)
     congestion_vehicles: int = 6

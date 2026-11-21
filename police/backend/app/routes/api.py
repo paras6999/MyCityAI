@@ -208,6 +208,7 @@ async def camera_stream(camera_id: str, token: str, db: DB):
     async def frames():
         last = None
         while True:
+            worker.viewed_at = time.time()  # someone is watching: send smooth video
             shot = worker.latest
             if shot is not None and shot is not last:
                 last = shot

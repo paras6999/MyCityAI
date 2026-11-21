@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Siren, Wrench } from 'lucide-react'
-import { useState } from 'react'
+import { Maximize2, Minimize2, Siren, Wrench } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 
 import { api, API_URL, errorText, tokenStore, type Alert, type Camera } from '../api'
 import { useAuth } from '../auth'
@@ -121,7 +121,30 @@ function CameraTile({ cam }: { cam: Camera }) {
   const queryClient = useQueryClient()
   const [message, setMessage] = useState<string | null>(null)
   const canSimulate = user?.role === 'supervisor' || user?.role === 'admin'
-  const src = `${API_URL.replace(/\/api\/v1\/?$/, '')}${cam.stream_path}?token=${encodeURIComponent(tokenStore.get() ?? '')}`
+  // Full screen: the browser's own full screen where available, else a page overlay (iPhone Safari)
+  const viewRef = useRef<HTMLDivElement>(null)
+  const [full, setFull] = useState(false)
+  const toggleFull = () => {
+    if (full) {
+      if (document.fullscreenElement) void document.exitFullscreen()
+      setFull(false)
+    } else {
+      setFull(true)
+      viewRef.current?.requestFullscreen?.().catch(() => undefined)
+    }
+  }
+  useEffect(() => {
+    if (!full) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setFull(false)
+    const onChange = () => !document.fullscreenElement && setFull(false)
+    window.addEventListener('keydown', onKey)
+    document.addEventListener('fullscreenchange', onChange)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.removeEventListener('fullscreenchange', onChange)
+    }
+  }, [full])
+  const src =`${API_URL.replace(/\/api\/v1\/?$/, '')}${cam.stream_path}?token=${encodeURIComponent(tokenStore.get() ?? '')}`
 
   const simulate = useMutation({
     mutationFn: async (type: string) => (await api.post<Alert>('/alerts/simulate', { camera_id: cam.id, type })).data,
@@ -140,7 +163,11 @@ function CameraTile({ cam }: { cam: Camera }) {
 
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-surface">
-      <div className="relative aspect-video bg-black">
+      <div
+        ref={viewRef}
+        className={full ? 'fixed inset-0 z-50 flex items-center justify-center bg-black' : 'relative aspect-video bg-black'}
+        onDoubleClick={toggleFull}
+      >
         {cam.online ? (
           <img src={src} alt={`Live view ${cam.name}`} className="h-full w-full object-contain" />
         ) : (
@@ -149,6 +176,20 @@ function CameraTile({ cam }: { cam: Camera }) {
         <span className="absolute left-2 top-8 rounded bg-norec-bg px-1.5 py-0.5 text-[10px] font-semibold text-norec">
           LIVE · NOT RECORDED
         </span>
+        {full && (
+          <span className="absolute bottom-3 left-3 rounded bg-black/60 px-2 py-1 text-xs text-white">
+            {cam.name} · {cam.vehicles ?? '—'} vehicles · {cam.people ?? '—'} people
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={toggleFull}
+          aria-label={full ? 'Exit full screen' : 'Full screen'}
+          title={full ? 'Exit full screen (Esc)' : 'Full screen'}
+          className="absolute bottom-2 right-2 rounded-md bg-black/60 p-1.5 text-white hover:bg-black/80"
+        >
+          {full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+        </button>
       </div>
       <div className="space-y-2 p-3 text-sm">
         <div className="flex items-center justify-between gap-2">
