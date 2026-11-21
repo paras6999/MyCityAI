@@ -210,3 +210,45 @@ def test_congestion_uses_pixels_per_second_and_confirmed_accident_fires_at_once(
     assert fired[0][2]["source"] == "accident model"
     weak = Observation(vehicles=1, people=0, moving_px=None, speed_kmph=None, accident_conf=0.3)
     assert Rules(0, 0, 6, 15).check(weak, 1) == []
+
+
+def test_supervisor_uploads_a_demo_video_and_removes_it(client, db, tmp_path, monkeypatch, sent):
+    from app.core.config import get_settings
+    from app.services.analytics import cameras
+
+    monkeypatch.setattr(get_settings(), "demo_dir", str(tmp_path / "demo"))
+    clip = tmp_path / "clip.mp4"
+    writer = cv2.VideoWriter(str(clip), cv2.VideoWriter_fourcc(*"mp4v"), 5, (160, 90))
+    for _ in range(10):
+        writer.write(np.zeros((90, 160, 3), np.uint8))
+    writer.release()
+    sup, op = token(client, "supervisor"), token(client, "operator")
+
+    upload = lambda headers, name="clip.mp4", data=None: client.post(  # noqa: E731
+        "/api/v1/cameras/demo", headers=headers,
+        files={"video": (name, data if data is not None else clip.read_bytes(), "video/mp4")},
+    )  # fmt: skip
+    assert upload(op).status_code == 403
+    assert upload(sup, "notes.txt", b"hello").status_code == 400
+    assert upload(sup, "broken.mp4", b"not a video").status_code == 400
+    r = upload(sup)
+    assert r.status_code == 201 and r.json()["id"] == "DEMO"
+    ids = [c["id"] for c in client.get("/api/v1/cameras", headers=op).json()["items"]]
+    assert "DEMO" in ids and cameras.get("DEMO") is not None
+
+    # alerts from the demo video never reach municipal statistics
+    from datetime import UTC, datetime
+
+    alerts.on_camera_alert("DEMO", "accident", 0.8, {}, [], False)
+    period = datetime.now(UTC).astimezone().strftime("%Y-%m")
+    preview = client.get(
+        "/api/v1/bridge/stats-preview", params={"period": period}, headers=token(client, "padmin")
+    )
+    assert preview.json()["accident_hotspots"] == []
+
+    assert client.delete("/api/v1/cameras/demo", headers=sup).status_code == 204
+    assert cameras.get("DEMO") is None and list((tmp_path / "demo").glob("demo-*")) == []
+    ids = [c["id"] for c in client.get("/api/v1/cameras", headers=op).json()["items"]]
+    assert "DEMO" not in ids
+    actions = [r.action for r in db.query(AuditLog)]
+    assert "camera.demo_upload" in actions and "camera.demo_remove" in actions

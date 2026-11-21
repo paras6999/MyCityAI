@@ -29,13 +29,90 @@ export function LivePage() {
           number-plate reading, nothing is recorded.
         </p>
       </div>
+      <DemoUpload hasDemo={!!data?.some((c) => c.id === 'DEMO')} />
       <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-        {(data ?? []).map((cam) => (
-          <CameraTile key={cam.id} cam={cam} />
-        ))}
+        {/* an uploaded test video first, so the examiner sees it straight away */}
+        {[...(data ?? [])]
+          .sort((a, b) => Number(b.id === 'DEMO') - Number(a.id === 'DEMO'))
+          .map((cam) => (
+            <CameraTile key={cam.id} cam={cam} />
+          ))}
       </div>
       {data && data.length === 0 && <p className="text-muted">No cameras configured (CAMERAS in police/backend/.env).</p>}
     </div>
+  )
+}
+
+/**
+ * 'Test with your own video' (supervisor / admin): upload any traffic or accident clip; it is
+ * analysed live like a camera ("DEMO") with the same models. Remove stops it and deletes the file.
+ */
+function DemoUpload({ hasDemo }: { hasDemo: boolean }) {
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
+  const [progress, setProgress] = useState<number | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  if (!(user?.role === 'supervisor' || user?.role === 'admin')) return null
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['cameras'] })
+  async function upload(file: File) {
+    const form = new FormData()
+    form.append('video', file)
+    setMessage(null)
+    setProgress(0)
+    try {
+      await api.post('/cameras/demo', form, {
+        timeout: 10 * 60 * 1000,
+        onUploadProgress: (e) => e.total && setProgress(Math.round((e.loaded / e.total) * 100)),
+      })
+      setMessage('Uploaded — the AI is analysing it below. Alerts appear in the Alerts page.')
+      refresh()
+    } catch (e) {
+      setMessage(errorText(e))
+    } finally {
+      setProgress(null)
+    }
+  }
+  async function remove() {
+    try {
+      await api.delete('/cameras/demo')
+      setMessage('Demo video removed and deleted.')
+      refresh()
+    } catch (e) {
+      setMessage(errorText(e))
+    }
+  }
+
+  return (
+    <section className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-primary/60 bg-surface p-4 text-sm">
+      <div className="min-w-64 flex-1">
+        <div className="font-semibold">Test with your own video</div>
+        <div className="text-xs text-muted">
+          Upload any traffic or accident clip (MP4, MOV, AVI, MKV, WebM; up to 80 MB). It runs through the same AI as
+          the cameras. Its alerts are marked as a demo and never sent to the municipality.
+        </div>
+      </div>
+      <label className="cursor-pointer rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-white">
+        {progress !== null ? `Uploading ${progress}%` : 'Choose video'}
+        <input
+          type="file"
+          accept="video/*"
+          className="hidden"
+          disabled={progress !== null}
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            if (file) void upload(file)
+            e.target.value = ''
+          }}
+        />
+      </label>
+      {hasDemo && (
+        <button type="button" onClick={remove} className="rounded-md bg-surface-2 px-3 py-1.5 text-xs">
+          Remove demo video
+        </button>
+      )}
+      {message && <div className="w-full text-xs text-muted">{message}</div>}
+    </section>
   )
 }
 

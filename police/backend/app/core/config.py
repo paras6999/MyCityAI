@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     # Dense traffic can look like an accident to the v1 model, so it is enabled per camera.
     accident_cameras: str = ""
     cameras: str = ""
+    # 'Test with your own video' (supervisor uploads a clip, analysed live as camera DEMO)
+    demo_dir: str = "demo_uploads"
+    demo_max_mb: int = 80
 
     @property
     def cors_origin_list(self) -> list[str]:

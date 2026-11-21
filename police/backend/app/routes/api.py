@@ -1,11 +1,12 @@
 """Police control-room API (API.md §12). Base /api/v1, used only by police/dashboard."""
 
 import asyncio
+import os
 import time
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response, StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -54,7 +55,7 @@ from app.schemas import (
 )
 from app.services import alerts as alert_service
 from app.services import audit, bridge, evidence
-from app.services.analytics import cameras
+from app.services.analytics import DEMO_ID, cameras
 from app.services.realtime import hub
 
 router = APIRouter()
@@ -123,7 +124,76 @@ def _camera_out(cam: Camera) -> CameraOut:
 
 @router.get("/cameras", response_model=dict)
 def list_cameras(db: DB, user: Staff):
-    return {"items": [_camera_out(c) for c in db.scalars(select(Camera).order_by(Camera.id))]}
+    rows = db.scalars(select(Camera).where(Camera.enabled.is_(True)).order_by(Camera.id))
+    return {"items": [_camera_out(c) for c in rows]}
+
+
+VIDEO_TYPES = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v")
+
+
+@router.post("/cameras/demo", status_code=201, response_model=CameraOut)
+def upload_demo_video(db: DB, user: Supervisor, request: Request, video: Annotated[UploadFile, File()]):
+    """'Test with your own video': analyse an uploaded clip live as camera DEMO (one at a time).
+    Kept only for the demo; Remove deletes it. Its alerts are left out of municipal statistics."""
+    import shutil
+    import uuid
+
+    import cv2
+
+    from app.core.config import CameraConfig
+    from app.services.alerts import on_camera_alert
+
+    settings = get_settings()
+    ext = os.path.splitext(video.filename or "")[1].lower()
+    if ext not in VIDEO_TYPES:
+        raise APIError(400, "VALIDATION_ERROR", f"Upload a video file ({', '.join(VIDEO_TYPES)})")
+    folder = settings.path(settings.demo_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    cameras.stop_demo()
+    for old_file in folder.glob("demo-*"):
+        old_file.unlink(missing_ok=True)
+    target = folder / f"demo-{uuid.uuid4().hex[:8]}{ext}"
+    limit = settings.demo_max_mb * 1024 * 1024
+    with target.open("wb") as out:
+        shutil.copyfileobj(video.file, out, 1024 * 1024)
+    if target.stat().st_size > limit:
+        target.unlink(missing_ok=True)
+        raise APIError(413, "FILE_TOO_LARGE", f"Videos up to {settings.demo_max_mb} MB")
+    cap = cv2.VideoCapture(str(target))
+    ok, _ = cap.read()
+    cap.release()
+    if not ok:
+        target.unlink(missing_ok=True)
+        raise APIError(400, "VALIDATION_ERROR", "This file could not be read as a video")
+    first = settings.camera_list[0] if settings.camera_list else None
+    lat, lng = (first.lat, first.lng) if first else (16.5776, 74.3160)
+    row = db.get(Camera, DEMO_ID)
+    if row is None:
+        row = Camera(id=DEMO_ID, name="Uploaded demo video", lat=lat, lng=lng)
+        db.add(row)
+    row.enabled = True
+    size_mb = round(target.stat().st_size / 1024 / 1024, 1)
+    audit.record(db, "camera.demo_upload", actor=user, entity=f"camera:{DEMO_ID}",
+                 details={"size_mb": size_mb}, ip=_ip(request), commit=False)  # fmt: skip
+    db.commit()
+    cameras.start_demo(CameraConfig(DEMO_ID, row.name, row.lat, row.lng, str(target)), on_camera_alert)
+    return _camera_out(row)
+
+
+@router.delete("/cameras/demo", status_code=204)
+def remove_demo_video(db: DB, user: Supervisor, request: Request):
+    """Stop the demo camera and delete the uploaded file."""
+    settings = get_settings()
+    cameras.stop_demo()
+    for old_file in settings.path(settings.demo_dir).glob("demo-*"):
+        old_file.unlink(missing_ok=True)
+    row = db.get(Camera, DEMO_ID)
+    if row is not None:
+        row.enabled = False
+    audit.record(db, "camera.demo_remove", actor=user, entity=f"camera:{DEMO_ID}", ip=_ip(request),
+                 commit=False)  # fmt: skip
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.get("/cameras/{camera_id}/stream")

@@ -125,6 +125,7 @@ def monthly_stats(db: Session, period: str, include_simulated: bool = False) -> 
     stmt = select(Alert).where(Alert.created_at >= start, Alert.created_at < end)
     if not include_simulated:
         stmt = stmt.where(Alert.simulated.is_(False))
+    stmt = stmt.where(Alert.camera_id != "DEMO")  # uploaded test videos are not real places
     alerts = list(db.scalars(stmt))
     cams = {c.id: c for c in db.scalars(select(Camera))}
     accident_hours: dict[str, Counter] = defaultdict(Counter)

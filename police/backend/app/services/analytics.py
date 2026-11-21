@@ -22,6 +22,7 @@ from app.core.config import CameraConfig, get_settings
 logger = logging.getLogger(__name__)
 
 PERSON = 0
+DEMO_ID = "DEMO"  # camera made from an uploaded test video
 VEHICLES = {1: "bicycle", 2: "car", 3: "motorcycle", 5: "bus", 7: "truck"}
 # Rough scale for a 640 px wide street camera, to turn pixel motion into an estimated speed.
 # Uncalibrated: shown as an estimate only.
@@ -159,7 +160,8 @@ class CameraWorker(threading.Thread):
         s = get_settings()
         self.cam, self.detector, self.on_alert = cam, detector, on_alert
         allowed = {c.strip() for c in s.accident_cameras.split(",") if c.strip()}
-        self.accident_detector = accident_detector if not allowed or cam.id in allowed else None
+        on = not allowed or cam.id in allowed or cam.id == DEMO_ID
+        self.accident_detector = accident_detector if on else None
         self.accident_min_hits = s.accident_min_hits
         self._accident_hits = 0
         self.accident_names = {n.strip().lower() for n in s.accident_classes.split(",") if n.strip()}
@@ -296,6 +298,9 @@ class CameraWorker(threading.Thread):
 class CameraManager:
     def __init__(self) -> None:
         self.workers: dict[str, CameraWorker] = {}
+        self.detector: Detector | None = None
+        self.accident: Detector | None = None
+        self.on_alert: AlertCallback | None = None
 
     def start(self, on_alert: AlertCallback) -> None:
         settings = get_settings()
@@ -315,6 +320,7 @@ class CameraManager:
                     logger.exception("Accident model could not be loaded")
             else:
                 logger.warning("ACCIDENT_MODEL %s not found: accident model off", path)
+        self.detector, self.accident, self.on_alert = detector, accident, on_alert
         for cam in settings.camera_list:
             worker = CameraWorker(cam, detector, on_alert, accident)
             self.workers[cam.id] = worker
@@ -330,6 +336,22 @@ class CameraManager:
 
     def get(self, camera_id: str) -> CameraWorker | None:
         return self.workers.get(camera_id)
+
+    def start_demo(self, cam: CameraConfig, on_alert: AlertCallback) -> CameraWorker:
+        """Analyse an uploaded test video like a camera (replaces an earlier one)."""
+        self.stop_demo()
+        worker = CameraWorker(cam, self.detector, self.on_alert or on_alert, self.accident)
+        self.workers[cam.id] = worker
+        worker.start()
+        return worker
+
+    def stop_demo(self) -> bool:
+        worker = self.workers.pop(DEMO_ID, None)
+        if worker is None:
+            return False
+        worker.stop_event.set()
+        worker.join(timeout=5)
+        return True
 
 
 cameras = CameraManager()
