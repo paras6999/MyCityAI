@@ -7,6 +7,8 @@ import { mockRequest } from './mocks'
 const ACCESS_KEY = 'mycityai.access_token'
 const REFRESH_KEY = 'mycityai.refresh_token'
 const REQUEST_TIMEOUT_MS = 30_000
+// Photo uploads on a slow mobile connection plus the AI check can take longer than 30 s
+const UPLOAD_TIMEOUT_MS = 120_000
 const GET_RETRIES = 2
 
 /** Error format of docs/API.md §1: { error: { code, message, details } } */
@@ -127,7 +129,7 @@ async function rawRequest<T>(method: string, path: string, options: RequestOptio
   }
 
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), options.multipart ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS)
   let response: Response
   try {
     response = await fetch(buildUrl(path, options.query), { method, headers, body, signal: controller.signal })

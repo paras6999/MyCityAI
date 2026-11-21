@@ -26,7 +26,8 @@ export async function takePhoto(): Promise<PickedPhoto | null> {
   const permission = await ImagePicker.requestCameraPermissionsAsync()
   if (!permission.granted) throw new PhotoError('permission')
 
-  const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8, exif: true })
+  // quality 0.4: roughly 3-4x smaller upload than 0.8, still plenty for the AI and for staff
+  const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.4, exif: true })
   if (result.canceled || !result.assets[0]) return null
 
   const asset = result.assets[0]
