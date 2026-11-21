@@ -1,3 +1,4 @@
+import { shrinkImage } from '../lib/shrinkImage'
 import { api, API_URL } from './client'
 import type {
   Category,
@@ -76,7 +77,7 @@ export async function uploadProof(
   capture: CaptureInfo,
 ): Promise<ProofResponse> {
   const form = new FormData()
-  form.append('after_photo', photo)
+  form.append('after_photo', await shrinkImage(photo))
   if (note) form.append('note', note)
   if (capture.lat !== undefined && capture.lng !== undefined) {
     form.append('lat', String(capture.lat))
@@ -84,7 +85,8 @@ export async function uploadProof(
   }
   if (capture.accuracyM !== undefined) form.append('location_accuracy_m', String(capture.accuracyM))
   if (capture.capturedAt) form.append('captured_at', capture.capturedAt)
-  const { data } = await api.post<ProofResponse>(`/staff/complaints/${id}/proof`, form)
+  // photo upload on a phone connection: allow 2 minutes instead of the usual 15 s
+  const { data } = await api.post<ProofResponse>(`/staff/complaints/${id}/proof`, form, { timeout: 120_000 })
   return data
 }
 
