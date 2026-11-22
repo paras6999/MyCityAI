@@ -32,12 +32,38 @@ def _housekeeping(stop: threading.Event) -> None:
             logger.exception("Evidence housekeeping failed")
 
 
+def _resume_demo_video() -> None:
+    """After a restart: play an uploaded demo video again, or hide its tile if the file is gone
+    (uploads are not kept when the container is rebuilt)."""
+    from app.core.config import CameraConfig
+    from app.models import Camera
+    from app.services.analytics import DEMO_ID
+
+    try:
+        with alerts.session_factory() as db:
+            row = db.get(Camera, DEMO_ID)
+            if row is None or not row.enabled:
+                return
+            files = sorted(get_settings().path(get_settings().demo_dir).glob("demo-*"))
+            if files:
+                cameras.start_demo(
+                    CameraConfig(DEMO_ID, row.name, row.lat, row.lng, str(files[-1])),
+                    alerts.on_camera_alert,
+                )
+            else:
+                row.enabled = False
+                db.commit()
+    except Exception:
+        logger.exception("Could not resume the demo video")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     hub.bind_loop(asyncio.get_running_loop())
     stop = threading.Event()
     if get_settings().camera_list:
         cameras.start(alerts.on_camera_alert)
+        _resume_demo_video()
     threading.Thread(target=_housekeeping, args=(stop,), daemon=True, name="housekeeping").start()
     yield
     stop.set()

@@ -252,3 +252,16 @@ def test_supervisor_uploads_a_demo_video_and_removes_it(client, db, tmp_path, mo
     assert "DEMO" not in ids
     actions = [r.action for r in db.query(AuditLog)]
     assert "camera.demo_upload" in actions and "camera.demo_remove" in actions
+
+
+def test_demo_tile_is_hidden_after_a_restart_when_the_video_is_gone(client, db, tmp_path, monkeypatch):
+    from app.core.config import get_settings
+    from app.main import _resume_demo_video
+    from app.models import Camera
+
+    monkeypatch.setattr(get_settings(), "demo_dir", str(tmp_path / "empty"))
+    db.add(Camera(id="DEMO", name="Uploaded demo video", lat=16.58, lng=74.31, enabled=True))
+    db.commit()
+    _resume_demo_video()
+    db.expire_all()
+    assert db.get(Camera, "DEMO").enabled is False
