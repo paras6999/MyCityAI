@@ -16,4 +16,6 @@ docker exec mycityai-db psql -U mycity -d postgres -c "CREATE DATABASE mycity_po
 ```
 
 Cameras: `CAMERAS` in `.env` (`id|name|lat|lng|source;…`). For the demo the sources are free Pexels clips in `sample_cameras/` (not in git — download them again or use any traffic video); a real deployment uses `rtsp://` URLs.
+Speed: the AI looks at `ANALYTICS_FPS` frames per second; the live view is sent at `DISPLAY_FPS` (default 8, shrunk to `DISPLAY_MAX_WIDTH` 960 px) and only while someone is watching. Only analysed frames go into the RAM evidence buffer.
+Demo video: a supervisor can upload a clip (`POST /api/v1/cameras/demo`, ≤ `DEMO_MAX_MB` 80 MB) — it runs as camera `DEMO`, its alerts are left out of the municipal statistics, `DELETE /api/v1/cameras/demo` stops it and deletes the file.
 Privacy: video stays in RAM; clips only with supervisor approval, encrypted, deleted after 30 days. No face recognition, no number plates.

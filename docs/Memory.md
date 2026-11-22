@@ -9,9 +9,9 @@
 ## Current status
 | Item | Value |
 |---|---|
-| Current phase | **Phase 8 — Utilities agent** done on municipal side; next: Phase 9 police system + bridge (see [Phases.md](Phases.md)) |
-| API contract version | 0.1.13 (draft — 0.1.12/0.1.13 add appeal, anti-spam, official wards; friend to approve) |
-| Last updated | 2026-10-16 |
+| Current phase | **Phase 9 — police system + bridge** built; whole ecosystem deployed on Google Cloud for the Kagal demo (see [Phases.md](Phases.md), [Deploy.md](Deploy.md)) |
+| API contract version | 0.1.19 (police demo-video endpoints not added yet) |
+| Last updated | 2026-11-22 |
 
 ### Built so far
 | Part | State |
@@ -67,6 +67,13 @@
 - Who builds the police system in Phase 9?
 
 ## Log
+### 2026-11-22 — Demo fixes after phone testing (live server)
+- **Photos outside Kagal:** the server refused every report from Kolhapur (`OUTSIDE_CITY_LIMITS`, shown in the app as "AI analysis unavailable"). New setting `DEMO_ANY_LOCATION` (default false): files an outside report under the nearest ward, flagged `near_border`. On for the examiner demo on the VM — set it back to `false` for real use in Kagal.
+- **"Cannot reach the server" on photo uploads:** the citizen app gave up after 30 s and sent full-size photos; the officer dashboard gave up after 15 s. Now: app camera quality 0.4 + 2-minute timeout for uploads; dashboard shrinks proof photos in the browser (≤ 1600 px, `lib/shrinkImage.ts`) + 2-minute timeout. New APK built (EAS build 92027ddb).
+- **Police live view was 1 frame/s** (only analysed frames were shown). Now the video is shown at `DISPLAY_FPS` (8) while someone watches, shrunk to ≤ 960 px; the AI still runs at `ANALYTICS_FPS`, and only analysed frames go into the evidence buffer. Full-screen button (or double-click) on every camera tile.
+- Checked complaint KGL-2026-00005 (a certificate photo filed as road damage): the **citizen** chose the category; YOLO found nothing. Gap: with no detection and no Gemini key, nothing says "this is not a civic photo". Proposed: offline CLIP zero-shot check (civic vs document/selfie/screenshot) — not built yet.
+- Not in API.md yet (needs the team's OK): `POST/DELETE /cameras/demo` (police).
+
 ### 2026-11-21 — Police: "Test with your own video"
 - Supervisor/admin can upload a clip (≤ 80 MB) on Live cameras; it runs as camera `DEMO` through the same models (accident model on). `POST/DELETE /cameras/demo`, audited; DEMO alerts are excluded from monthly municipal stats. Remove stops it and deletes the file.
 

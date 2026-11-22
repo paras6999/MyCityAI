@@ -17,6 +17,18 @@ AI agents that detect, prioritise, route and escalate civic issues — connectin
 | 🔗 Bridge | [`shared/bridge-schema/`](shared/bridge-schema/) | One-way, anonymised police → municipal events |
 | 🧪 ML | [`ml/`](ml/) | Model training & evaluation notebooks |
 
+## Live demo (Kagal Nagar Parishad profile)
+Running on one Google Cloud VM (Mumbai) — setup in [Deploy.md](docs/Deploy.md).
+
+| What | Where |
+|---|---|
+| Municipal dashboard | https://34-100-186-76.sslip.io |
+| Citizen web app (also works on iPhone: Safari → Share → *Add to Home Screen*) | https://app.34-100-186-76.sslip.io |
+| Police control room | https://police.34-100-186-76.sslip.io |
+| Android app | APK from the latest EAS build (`citizen-app/`, `eas build -p android --profile preview`) |
+
+Passwords are not in git — they are in `~/SETUP-INFO.txt` on the server. Citizens log in with any number and the demo OTP. Demo-only settings (`DEMO_ANY_LOCATION`, fixed OTP, police frame rates) are listed in [Deploy.md](docs/Deploy.md#security-notes-for-the-demo).
+
 ## Start here (read before coding)
 | Doc | What's inside |
 |---|---|

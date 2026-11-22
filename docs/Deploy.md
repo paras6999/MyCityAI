@@ -158,4 +158,25 @@ cd ~/mycityai && tar -xf ~/mycityai.tar && dc up -d --build
   provider and `APP_ENV=production` (random OTPs).
 - Secrets live only in `deploy/.env` on the VM (git-ignored). The database has no public port.
 - `REQUIRE_LIVE_PHOTOS=false` lets gallery photos through; set `true` for real use.
+- `DEMO_ANY_LOCATION=true` (in `deploy/.env`) accepts complaints from outside the city limits and
+  files them under the nearest ward — only so the app can be shown away from Kagal (e.g. at the
+  college). **Set it to `false` for real use**, then `dc up -d backend`.
+
+## Demo settings (police)
+
+In `deploy/police.env`, then `dc up -d police`:
+
+| Setting | Demo value | What it does |
+|---|---|---|
+| `ANALYTICS_FPS` | `1` | How often the AI looks at each camera (CPU cost) |
+| `DISPLAY_FPS` | `8` (default) | Live view frame rate, only while someone watches; lower it if the VM is slow |
+| `ACCIDENT_CAMERAS` | `CAM-04` | Cameras where the accident model runs |
+
+**Test with your own video:** log in as `supervisor` → Live cameras → *Choose video* (≤ 80 MB).
+It runs as camera `DEMO` through the same models; its alerts never go into the municipal
+statistics. *Remove demo video* stops it and deletes the file.
+
+**Updating over a weak connection:** if the SSH window drops during `dc up -d --build`, the build
+may stop. Run it in the background instead and check the log:
+`nohup sudo docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build > ~/build.log 2>&1 &`
 - What the municipal body itself must do (resolutions, officers, privacy, CERT-In contact): [Compliance.md](Compliance.md).
