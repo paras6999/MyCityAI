@@ -56,6 +56,12 @@ class Settings(BaseSettings):
 
     # Local YOLO photo detection (needs requirements-ml.txt). Models: ml/vision/models.json
     vision_enabled: bool = True
+    # Offline CLIP check when YOLO finds nothing: is this a civic photo at all (not a document,
+    # selfie, screenshot, ...)? app/agents/photo_check.py
+    scene_check_enabled: bool = True
+    scene_model: str = "clip-ViT-B-32"
+    scene_civic_threshold: float = 0.5  # below = "AI could not see a civic problem"
+    scene_category_threshold: float = 0.5  # one civic description must win this clearly
     vision_models_file: str | None = None
     models_dir: str = "models"
 

@@ -162,6 +162,13 @@ cd ~/mycityai && tar -xf ~/mycityai.tar && dc up -d --build
   files them under the nearest ward — only so the app can be shown away from Kagal (e.g. at the
   college). **Set it to `false` for real use**, then `dc up -d backend`.
 
+## Civic photo check (CLIP)
+
+When the photo models find nothing, the backend asks CLIP (offline, on the VM) whether the photo
+shows a civic problem at all — a certificate, selfie or screenshot is flagged for the officer.
+The model (~600 MB) downloads once into the `model-cache` volume; the backend then needs ~0.6 GB
+more RAM and ~30 s longer to start. Turn it off with `SCENE_CHECK_ENABLED=false` in `deploy/.env`.
+
 ## Demo settings (police)
 
 In `deploy/police.env`, then `dc up -d police`:

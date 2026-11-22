@@ -37,6 +37,8 @@ def no_real_gemini(monkeypatch):
     monkeypatch.setattr("app.agents.forecast._load_lstm", lambda: None)
     # ...and no local embedding model (large download); tests that need vectors fake embed().
     monkeypatch.setattr("app.agents.embeddings._load_local", lambda: None)
+    # ...and no CLIP photo-check model (large download); tests fake photo_check.classify.
+    monkeypatch.setattr("app.agents.photo_check._load", lambda: None)
     # ...and start every test with an empty Gemini answer cache.
     monkeypatch.setattr("app.agents.gemini._cache", OrderedDict())
     # ...and never start the background scheduler (it uses the real database).

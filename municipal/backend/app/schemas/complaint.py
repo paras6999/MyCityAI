@@ -59,11 +59,16 @@ class AiInfo(BaseModel):
     summary: str | None = None
     severity: int | None = None
     sensitive_location: bool = False
-    model: Literal["yolo", "gemini", "keywords", "utilities"] | None = None
+    model: Literal["yolo", "gemini", "clip", "keywords", "utilities"] | None = None
     detections: list[DetectionOut] = []
     # 0-1 from the Utilities agent (water / electricity only): open anomaly or forecast near
     # capacity in this ward. Adds up to +10 to the priority score.
     forecast_risk: float = 0.0
+    # False = no AI saw a civic problem in the photo (a document, selfie, screenshot, ...).
+    # None = not checked (older complaints, or no photo model available).
+    is_civic_issue: bool | None = None
+    # Offline CLIP check, only when YOLO found nothing: {civic, civic_score, label}
+    scene: dict[str, Any] | None = None
 
 
 class PersonRef(BaseModel):

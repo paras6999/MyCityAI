@@ -165,8 +165,12 @@ export interface AiInfo {
   sensitive_location: boolean
   /** 0-1 from the Utilities agent (adds up to +10 priority) */
   forecast_risk?: number
-  model: 'yolo' | 'gemini' | 'keywords' | 'utilities' | null
+  model: 'yolo' | 'gemini' | 'clip' | 'keywords' | 'utilities' | null
   detections: Detection[]
+  /** false = no AI saw a civic problem in the photo (document, selfie, screenshot, ...) */
+  is_civic_issue?: boolean | null
+  /** offline CLIP check, only when YOLO found nothing */
+  scene?: { civic: boolean; civic_score: number; label: string } | null
 }
 
 /** API.md §5.6 — was the photo taken with the camera on the spot, just now? */

@@ -19,11 +19,13 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from sqlalchemy.orm import Session
 
-from app.agents import embeddings, fallback, gemini, vision
+from app.agents import embeddings, fallback, gemini, photo_check, vision
 from app.agents.duplicates import find_duplicate
 from app.agents.priority import compute_priority
 from app.core.config import get_settings
 from app.core.constants import category_info
+
+NOT_CIVIC_SEVERITY = 20  # photo shows no civic problem (CLIP / Gemini): low priority
 
 
 class TriageState(TypedDict, total=False):
@@ -43,6 +45,7 @@ class TriageState(TypedDict, total=False):
     detected_objects: list[str]
     sensitive_location: bool
     is_civic_issue: bool
+    scene: dict | None
     model: str
     embedding: list[float] | None
     duplicate_id: int | None
@@ -60,23 +63,38 @@ def analyze(state: TriageState) -> dict[str, Any]:
     chosen = state.get("chosen_category")
     detections = state.get("detections") or []
     vision_pick = vision.best_category(detections)
+    # YOLO saw nothing: ask CLIP (free, offline) whether this is a civic photo at all
+    seen = photo_check.classify(state["image"]) if not detections else None
+    clip_pick = seen.category if seen is not None else None
     # Gemini is paid per call: by default ask it only when neither the citizen nor our free
-    # photo model knows what the problem is (GEMINI_MODE=fallback).
+    # photo models know what the problem is (GEMINI_MODE=fallback).
     mode = get_settings().gemini_mode
-    if mode == "always" or (mode == "fallback" and not chosen and not vision_pick):
+    unknown = not chosen and not vision_pick and not clip_pick
+    if mode == "always" or (mode == "fallback" and unknown):
         ai = gemini.analyze_issue(state["image"], state["mime_type"], description)
     else:
         ai = None
 
-    # Category: what the citizen picked > what our model saw > Gemini > keywords
+    # Category: what the citizen picked > YOLO > Gemini > CLIP > keywords
     if chosen:
         category, confidence = chosen, 1.0
     elif vision_pick:
         category, confidence = vision_pick
     elif ai is not None:
         category, confidence = ai.category, ai.confidence
+    elif clip_pick:
+        category, confidence = clip_pick, round(seen.civic_score, 2)
     else:
         category, confidence = fallback.classify_text(description)
+
+    if detections:
+        is_civic = True
+    elif ai is not None:
+        is_civic = ai.is_civic_issue
+    elif seen is not None:
+        is_civic = seen.is_civic
+    else:
+        is_civic = True  # nothing could check it: do not accuse the citizen
 
     if ai is not None:
         severity = ai.severity
@@ -84,11 +102,15 @@ def analyze(state: TriageState) -> dict[str, Any]:
         severity = vision.severity_from(category, detections)
     else:
         severity = fallback.DEFAULT_SEVERITY[category]
+    if not is_civic:
+        severity = min(severity, NOT_CIVIC_SEVERITY)  # lower priority; the officer decides
 
     if detections:
         model = "yolo"
     elif ai is not None:
         model = "gemini"
+    elif clip_pick and not chosen:
+        model = "clip"
     else:
         model = "keywords"
 
@@ -103,7 +125,8 @@ def analyze(state: TriageState) -> dict[str, Any]:
         "detected_objects": objects,
         "sensitive_location": bool(ai and ai.sensitive_location)
         or fallback.mentions_sensitive_place(description),
-        "is_civic_issue": bool(detections) or (ai.is_civic_issue if ai else True),
+        "is_civic_issue": is_civic,
+        "scene": seen.to_json() if seen is not None else None,
         "model": model,
     }
 
@@ -178,6 +201,7 @@ class Triage:
     duplicate_distance_m: float | None
     detections: list[vision.Detection]
     forecast_risk: float = 0.0
+    scene: dict | None = None
 
     @property
     def ai_info(self) -> dict[str, Any]:
@@ -191,6 +215,9 @@ class Triage:
             "model": self.model,
             "detections": [d.to_json() for d in self.detections],
             "forecast_risk": self.forecast_risk,
+            # False = no AI saw a civic problem in the photo (dashboard shows a badge)
+            "is_civic_issue": self.is_civic_issue,
+            "scene": self.scene,
         }
 
 
@@ -231,4 +258,5 @@ def run_triage(
         duplicate_distance_m=state.get("duplicate_distance_m"),
         detections=state.get("detections") or [],
         forecast_risk=state.get("forecast_risk", 0.0),
+        scene=state.get("scene"),
     )

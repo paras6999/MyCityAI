@@ -1,4 +1,4 @@
-import { Activity, MapPinned, Sparkles } from 'lucide-react'
+import { Activity, ImageOff, MapPinned, Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import type { AiInfo } from '../api/types'
@@ -23,6 +23,17 @@ export function AiAnalysisCard({ ai }: { ai: AiInfo }) {
           {t(`ai.${model}`)}
         </span>
       </div>
+
+      {ai.is_civic_issue === false && (
+        <p className="mb-2 flex items-start gap-1.5 rounded-lg bg-warning-bg px-2.5 py-2 text-xs text-warning">
+          <ImageOff size={14} className="mt-0.5 shrink-0" aria-hidden />
+          <span>
+            <span className="font-semibold">{t('ai.notCivic')}</span>
+            {' — '}
+            {t('ai.notCivicHint', { label: ai.scene?.label ?? '—' })}
+          </span>
+        </p>
+      )}
 
       <p className="text-sm">{ai.summary ?? <span className="text-muted">{t('ai.noSummary')}</span>}</p>
 

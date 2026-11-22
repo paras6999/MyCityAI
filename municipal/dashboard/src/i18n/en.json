@@ -278,7 +278,11 @@
     "showBoxes_other": "Show {{count}} detected objects",
     "utilities": "Utilities agent",
     "utilitiesHint": "Created from a sensor anomaly found by the Utilities agent",
-    "forecastRisk": "Utility risk in this ward: +{{points}} priority"
+    "forecastRisk": "Utility risk in this ward: +{{points}} priority",
+    "clip": "CLIP (offline)",
+    "clipHint": "Photo checked on our server by CLIP; category from the closest description",
+    "notCivic": "Photo not confirmed by AI",
+    "notCivicHint": "The AI could not see a civic problem in this photo (it looks like: {{label}}). Check it before acting; reject it if it is not a real complaint."
   },
   "proof": {
     "title": "Before / after",
