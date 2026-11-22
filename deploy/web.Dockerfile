@@ -14,11 +14,13 @@ RUN VITE_API_URL=https://${PUBLIC_HOST}/api/v1 npm run build
 FROM node:22-alpine AS citizen
 ENV npm_config_fetch_retries=5 npm_config_fetch_retry_maxtimeout=120000 npm_config_fetch_timeout=600000
 ARG PUBLIC_HOST
+# Name shown at the top of the citizen app (the APK gets it from citizen-app/eas.json)
+ARG CITY_NAME=Kagal
 WORKDIR /repo/citizen-app
 COPY citizen-app/package.json citizen-app/package-lock.json ./
 RUN npm ci
 COPY citizen-app ./
-RUN EXPO_PUBLIC_API_URL=https://${PUBLIC_HOST}/api/v1 npx expo export --platform web --output-dir dist
+RUN EXPO_PUBLIC_API_URL=https://${PUBLIC_HOST}/api/v1 EXPO_PUBLIC_CITY_NAME=${CITY_NAME} npx expo export --platform web --output-dir dist
 
 FROM node:22-alpine AS police
 ENV npm_config_fetch_retries=5 npm_config_fetch_retry_maxtimeout=120000 npm_config_fetch_timeout=600000
