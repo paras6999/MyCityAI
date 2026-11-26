@@ -265,3 +265,13 @@ def test_demo_tile_is_hidden_after_a_restart_when_the_video_is_gone(client, db, 
     _resume_demo_video()
     db.expire_all()
     assert db.get(Camera, "DEMO").enabled is False
+
+
+def test_reset_passwords_applies_the_seed_password(client, db, monkeypatch):
+    from app.core.config import get_settings
+    from app.seed import reset_passwords
+
+    monkeypatch.setattr(get_settings(), "seed_password", "Kagal2026")
+    assert reset_passwords(db) >= 1
+    r = client.post("/api/v1/auth/login", json={"username": "supervisor", "password": "Kagal2026"})
+    assert r.status_code == 200

@@ -1,6 +1,7 @@
 """Police seed: staff accounts and the cameras from CAMERAS in .env. Run from police/backend:
     python -m app.seed
-All accounts get SEED_PASSWORD. Names are placeholders, not real officers."""
+All accounts get SEED_PASSWORD; `python -m app.seed --reset-passwords` applies a changed one.
+Names are placeholders, not real officers."""
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -38,7 +39,21 @@ def seed(db: Session) -> tuple[int, int]:
     return users, cams
 
 
+def reset_passwords(db: Session) -> int:
+    """Give every police account the password from SEED_PASSWORD (e.g. after changing it)."""
+    password = hash_password(get_settings().seed_password)
+    users = list(db.scalars(select(User)))
+    for user in users:
+        user.password_hash = password
+    db.commit()
+    return len(users)
+
+
 if __name__ == "__main__":
+    import sys
+
     with SessionLocal() as session:
         u, c = seed(session)
         print(f"Seed complete: {u} users and {c} cameras added.")
+        if "--reset-passwords" in sys.argv:
+            print(f"Passwords reset for {reset_passwords(session)} police users.")
