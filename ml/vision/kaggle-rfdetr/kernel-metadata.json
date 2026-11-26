@@ -1,0 +1,13 @@
+{
+  "id": "agenticaismartcity/mycityai-rf-detr-small-v1",
+  "title": "MyCityAI RF-DETR Small v1",
+  "code_file": "train_kaggle_rfdetr.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": ["agenticaismartcity/mycityai-kolhapur-civic-v1"],
+  "competition_sources": [],
+  "kernel_sources": ["agenticaismartcity/mycityai-yolov8s-v1"]
+}

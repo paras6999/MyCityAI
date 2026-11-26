@@ -77,6 +77,22 @@ water_leak 0.807 · fallen_tree 0.728 · overflowing_bin 0.664 · construction_d
 
 v1 is better on unseen photos and overfits much less. Weak: waterlogging; open_manhole and drain_overflow have too few test boxes to judge — need Kolhapur photos.
 
+### RF-DETR-Small v1 vs YOLOv8s v1 (2026-11-26)
+Kaggle T4, `ml/vision/kaggle-rfdetr/train_kaggle_rfdetr.py`: RF-DETR-Small (Apache 2.0), same civic-v1 data, 30 epochs (3.8 h).
+Both models scored with **one** pycocotools evaluation on the same 1,181 civic-v1 test photos
+(numbers differ slightly from Ultralytics' own `val`, e.g. YOLO v1 0.475 here vs 0.491 there).
+Weights: Kaggle output of `agenticaismartcity/mycityai-rf-detr-small-v1` (`mycityai-rfdetr-small-v1.pth`, sha256 `0d31e802…166a7d`) — not in git.
+
+| Model | mAP@0.5 | mAP@0.5:0.95 | ms/image (T4) | Licence |
+|---|---|---|---|---|
+| **RF-DETR-Small** | **0.530** | **0.286** | 40.6 | Apache 2.0 |
+| YOLOv8s v1 (in production) | 0.475 | 0.218 | 23.6 | AGPL-3.0 |
+
+Per class (AP@0.5, RF-DETR / YOLO): pothole **0.699** / 0.541 · road_crack 0.526 / 0.486 · garbage_pile 0.625 / 0.564 ·
+overflowing_bin 0.718 / 0.665 · construction_debris 0.694 / 0.641 · fallen_tree **0.894** / 0.607 · water_leak 0.895 / 0.821 ·
+waterlogging 0.246 / 0.241 · drain_overflow 0.001 / 0.016 · open_manhole 0.006 / 0.167 (both last two: 1 test box each — not meaningful).
+Not yet in the backend; CPU speed on the VM still to measure before switching.
+
 **Next (v1, planned in Phases.md):**
 1. More data — above all 1,000–2,000+ pothole boxes from Indian roads (Roboflow + our Kolhapur photos) — and the 9 missing classes. Biggest fix.
 2. Small-data training settings: `freeze=10` (keep COCO features), stronger augmentation (`mixup`, `copy_paste`, `scale`), try `yolov8n`.
