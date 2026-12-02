@@ -3,7 +3,7 @@
 Sample photos for the demo complaints (`python -m app.seed --demo` / `--demo-photos`). They come from the
 **civic-v1** training data (`ml/vision/data/civic-v1`, see `ml/README.md`), resized to at most 1280 px,
 metadata removed; `garbage-1.jpg` is cropped to remove the camera's date stamp. They are not photos from Kagal
-or Gadhinglaj. File name = `<category>-<n>.jpg` (category keys from `shared/constants.json`).
+or Gadhinglaj. File name = `<category>-<n>.jpg` (used in turn for that category) or `<category>-<name>.jpg` (only when a demo report asks for it, e.g. the open manhole); category keys from `shared/constants.json`.
 
 | File | Original file in civic-v1 | Source | Licence |
 |---|---|---|---|
@@ -17,6 +17,6 @@ or Gadhinglaj. File name = `<category>-<n>.jpg` (category keys from `shared/cons
 | `drainage_overflow-1.jpg` | `roboflow-drain-overflow__IMG_6498_jpg.rf.85e2452ea78136a028e4ab1208d64ecc.jpg` | Roboflow Universe, Drain overflow — https://universe.roboflow.com (exported as agenticais-workspace/drain-overflow-fz7b5 v1) | MIT |
 | `water_leakage-1.jpg` | `roboflow-pipe-burst__0197f516c94197e18f27a27a9b363d10.jpg` | Roboflow Universe, Pipe burst — https://universe.roboflow.com (exported as agenticais-workspace/pipe-burst-hste4 v1) | CC BY 4.0 |
 | `pipeline_burst-1.jpg` | `roboflow-pipe-burst__0992e857dc94fbf56178a61801478696.jpg` | Roboflow Universe, Pipe burst — https://universe.roboflow.com (exported as agenticais-workspace/pipe-burst-hste4 v1) | CC BY 4.0 |
-| `other-1.jpg` | `roboflow-drain-overflow__10_jpg.rf.3cc070950d79c85e1d5ba42a15cfe717.jpg` | Roboflow Universe, Drain overflow — https://universe.roboflow.com (exported as agenticais-workspace/drain-overflow-fz7b5 v1) | MIT |
+| `drainage_overflow-manhole.jpg` | `roboflow-drain-overflow__10_jpg.rf.3cc070950d79c85e1d5ba42a15cfe717.jpg` | Roboflow Universe, Drain overflow — https://universe.roboflow.com (exported as agenticais-workspace/drain-overflow-fz7b5 v1) | MIT |
 
 CC BY / CC BY-SA: credit the source as above when showing these photos outside the project.

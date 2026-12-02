@@ -120,34 +120,48 @@ DEMO_COMPLAINTS = [
 ]
 
 
-# Real photos from the civic-v1 training data (open licences, see data/demo_photos/SOURCES.md),
-# named <category>-<n>.jpg. Categories without a file (no_water_supply, streetlight, ...) get none.
+# Real photos from the civic-v1 training data (open licences, see data/demo_photos/SOURCES.md).
+# <category>-<n>.jpg are used in turn for any report of that category; <category>-<name>.jpg
+# (e.g. the open manhole) only when a report asks for it. Categories without a file
+# (no_water_supply, streetlight, ...) get none.
 DEMO_PHOTO_DIR = Path(__file__).parent / "data" / "demo_photos"
 
-# Recent reports for --demo-photos: (category, ward number, hours ago, status, description).
+# Recent reports for --demo-photos: (category, ward number, hours ago, status, description,
+# specific photo or None).
 RECENT_DEMO = [
-    ("pothole", 1, 2, "new", "Deep pothole full of rain water near the bus stand"),
-    ("fallen_tree", 2, 4, "new", "Tree fell across the road after last night's wind"),
-    ("drainage_overflow", 3, 7, "assigned", "Drain chamber overflowing onto the main road"),
-    ("pipeline_burst", 4, 11, "in_progress", "Water pipeline cracked, water wasting since morning"),
-    ("garbage", 5, 15, "new", "Garbage bags piled on the footpath, not picked up for days"),
-    ("road_damage", 6, 20, "assigned", "Road surface broken and uneven, bikes skidding"),
-    ("illegal_dumping", 7, 24, "new", "Building debris dumped on the open plot by the road"),
-    ("water_leakage", 8, 29, "in_progress", "Pipe joint leaking, water spraying on the road"),
-    ("waterlogging", 9, 33, "new", "Road under water after rain, chamber overflowing"),
-    ("other", 10, 38, "new", "Open manhole without a lid on the footpath"),
-    ("pothole", 11, 44, "new", "Potholes near the school gate, vehicles swerving"),
+    ("pothole", 1, 2, "new", "Deep pothole full of rain water near the bus stand", None),
+    ("fallen_tree", 2, 4, "new", "Tree fell across the road after last night's wind", None),
+    ("drainage_overflow", 3, 7, "assigned", "Drain chamber overflowing onto the main road", None),
+    (
+        "pipeline_burst",
+        4,
+        11,
+        "in_progress",
+        "Water pipeline cracked, water wasting since morning",
+        None,
+    ),
+    ("garbage", 5, 15, "new", "Garbage bags piled on the footpath, not picked up for days", None),
+    ("road_damage", 6, 20, "assigned", "Road surface broken and uneven, bikes skidding", None),
+    ("illegal_dumping", 7, 24, "new", "Building debris dumped on the open plot by the road", None),
+    ("water_leakage", 8, 29, "in_progress", "Pipe joint leaking, water spraying on the road", None),
+    ("waterlogging", 9, 33, "new", "Road under water after rain, chamber overflowing", None),
+    # the photo models file an open manhole under drainage (ml/vision/models.json)
+    ("drainage_overflow", 10, 38, "new", "Open manhole without a lid on the footpath", "manhole"),
+    ("pothole", 11, 44, "new", "Potholes near the school gate, vehicles swerving", None),
 ]
 
 
-def demo_photo(category: str, n: int = 0) -> Path | None:
-    files = sorted(DEMO_PHOTO_DIR.glob(f"{category}-*.jpg"))
+def demo_photo(category: str, n: int = 0, name: str | None = None) -> Path | None:
+    if name:
+        path = DEMO_PHOTO_DIR / f"{category}-{name}.jpg"
+        return path if path.is_file() else None
+    files = sorted(p for p in DEMO_PHOTO_DIR.glob(f"{category}-*.jpg") if p.stem[-1].isdigit())
     return files[n % len(files)] if files else None
 
 
-def attach_demo_photo(complaint: Complaint, n: int = 0) -> bool:
+def attach_demo_photo(complaint: Complaint, n: int = 0, name: str | None = None) -> bool:
     """Store a sample photo for the complaint's category as its photo. Caller commits."""
-    path = demo_photo(complaint.category, n)
+    path = demo_photo(complaint.category, n, name)
     if path is None:
         return False
     complaint.photo_path = save_complaint_photo(complaint.id, "photo", path.read_bytes(), "jpg")
@@ -178,7 +192,7 @@ def seed_demo_photos(db: Session) -> tuple[int, int]:
     days; older open demo reports without a photo get one for their category."""
     citizen = _demo_citizen(db)
     now = datetime.now(UTC)
-    texts = [row[-1] for row in RECENT_DEMO]
+    texts = [row[4] for row in RECENT_DEMO]
     already = db.scalar(
         select(func.count(Complaint.id)).where(
             Complaint.reporter_id == citizen.id,
@@ -192,7 +206,9 @@ def seed_demo_photos(db: Session) -> tuple[int, int]:
         numbers = sorted(wards)
         officers = {u.department: u for u in db.scalars(select(User).where(User.role == "officer"))}
         rng = random.Random()
-        for n, (category, ward_number, hours_ago, status, description) in enumerate(RECENT_DEMO):
+        for n, (category, ward_number, hours_ago, status, description, photo) in enumerate(
+            RECENT_DEMO
+        ):
             ward = wards.get(ward_number) or wards[numbers[(ward_number - 1) % len(numbers)]]
             complaint = create_complaint(
                 db,
@@ -204,7 +220,7 @@ def seed_demo_photos(db: Session) -> tuple[int, int]:
                 address=f"Near {ward.name}",
                 created_at=now - timedelta(hours=hours_ago, minutes=rng.randint(0, 50)),
             )
-            attach_demo_photo(complaint, n)
+            attach_demo_photo(complaint, n, photo)
             rescore(complaint)
             _demo_progress(db, complaint, status, officers)
             added += 1

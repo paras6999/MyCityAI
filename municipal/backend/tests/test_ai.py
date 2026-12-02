@@ -54,6 +54,9 @@ def test_priority_combines_severity_and_boosts():
         ("रस्त्यावर मोठा खड्डा आहे", "pothole"),
         ("pani nahi aa raha since morning", "no_water_supply"),
         ("Please help", "other"),
+        ("Road under water after rain, chamber overflowing", "waterlogging"),
+        ("Open manhole without a lid on the footpath", "drainage_overflow"),
+        ("Main pipeline burst, water flooding the road", "pipeline_burst"),
     ],
 )
 def test_keyword_fallback(text, category):

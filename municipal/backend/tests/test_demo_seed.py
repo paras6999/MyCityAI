@@ -32,7 +32,10 @@ def test_demo_photos_are_real_jpegs_with_known_categories_and_credits():
         assert path.name in sources, f"{path.name} has no credit in SOURCES.md"
         with Image.open(path) as image:
             assert image.format == "JPEG" and max(image.size) <= 1280
-    assert all(demo_photo(category) for category, *_ in RECENT_DEMO)
+    assert all(demo_photo(r[0], name=r[5]) for r in RECENT_DEMO)
+    # a named photo (the open manhole) is never given to an unrelated report of its category
+    assert all(demo_photo("drainage_overflow", n).stem[-1].isdigit() for n in range(4))
+    assert demo_photo("other") is None  # "Broken bench" must not get a manhole photo
 
 
 def test_demo_seed_stores_a_photo_where_the_category_has_one(db, media_in_tmp):
@@ -55,10 +58,10 @@ def test_demo_photos_adds_recent_reports_once_and_fills_older_ones(client, db, m
     assert added == len(RECENT_DEMO)
     assert given == sum(1 for category, *_ in DEMO_COMPLAINTS if demo_photo(category))
 
-    recent = db.query(Complaint).filter(Complaint.description.in_([r[-1] for r in RECENT_DEMO]))
+    recent = db.query(Complaint).filter(Complaint.description.in_([r[4] for r in RECENT_DEMO]))
     statuses = {c.description: c.status for c in recent}
     assert all(c.photo_path for c in recent)
-    assert {statuses[r[-1]] for r in RECENT_DEMO} == {"new", "assigned", "in_progress"}
+    assert {statuses[r[4]] for r in RECENT_DEMO} == {"new", "assigned", "in_progress"}
     assert db.get(Complaint, citizen_complaint["id"]).reporter.phone != "+919800000001"
 
     assert seed_demo_photos(db) == (0, 0)  # run again: nothing new
