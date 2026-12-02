@@ -18,6 +18,17 @@ class UserOut(BaseModel):
     created_at: AwareDatetime
     blocked_at: AwareDatetime | None = None
     blocked_reason: str | None = None
+    # Staff list (API.md §6.7), officers only: on leave = false; complaints they still have open
+    available: bool | None = None
+    open_complaints: int | None = None
+
+
+class AvailabilityIn(BaseModel):
+    """PATCH /staff/users/{id} (API.md §6.7): mark an officer on leave / back."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    available: bool
 
 
 class UserUpdate(BaseModel):

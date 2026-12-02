@@ -227,7 +227,24 @@
     "proofRejected": "Not resolved: {{reason}}. Upload a clearer photo of the repaired spot.",
     "proofLocating": "Getting your location…",
     "proofNoLocation": "Could not read your location. In production the photo will be refused; allow location access and try again at the spot.",
-    "proofNotLive": "Photo refused: take it with the camera at the complaint location."
+    "proofNotLive": "Photo refused: take it with the camera at the complaint location.",
+    "reassignTo": "Reassign to",
+    "reassign": "Reassign",
+    "reassignReason": "Reason for reassigning (e.g. officer on leave)",
+    "onLeave": "on leave",
+    "openCount_one": "{{count}} open",
+    "openCount_other": "{{count}} open",
+    "take": "Take this complaint",
+    "returnToHead": "Return to head",
+    "returnReason": "Why are you returning it? (e.g. not my area, wrong department)",
+    "reviewProofTitle": "Check the proof",
+    "reviewProofHint": "The officer uploaded an after-photo. Accept it, or send it back if the work is not done properly.",
+    "acceptProof": "Accept proof",
+    "sendBack": "Send back for rework",
+    "sendBackReason": "What must be redone?",
+    "proofAccepted": "Proof accepted",
+    "proofSentBack": "Sent back to the officer",
+    "proofAcceptedBy": "Proof accepted by {{name}}"
   },
   "timeline": {
     "created": "Complaint submitted",
@@ -526,16 +543,9 @@
     "blockPrompt": "Why block this citizen? They will not be able to file new complaints."
   },
   "officers": {
-    "title": "Officer accountability",
-    "subtitle": "Rejections overturned on appeal or review come first",
-    "col": {
-      "officer": "Officer",
-      "rejected": "Rejected",
-      "rejectionRate": "Rejection rate",
-      "appealed": "Appealed",
-      "overturned": "Overturned",
-      "pending": "Pending reviews"
-    }
+    "title": "Officers",
+    "hint": "Open work per officer. Untick an officer on leave: the 9 am auto-assignment skips them.",
+    "available": "Available"
   },
   "ward": {
     "title": "Ward",

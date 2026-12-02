@@ -97,6 +97,8 @@ class Settings(BaseSettings):
     # Background jobs (auto-close resolved complaints, SLA escalation)
     scheduler_enabled: bool = True
     scheduler_interval_seconds: int = 300
+    # Daily auto-assignment of complaints no officer took (India time, HH:MM; "" = off)
+    auto_assign_at: str = "09:00"
 
     @property
     def is_production(self) -> bool:

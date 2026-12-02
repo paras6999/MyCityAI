@@ -124,6 +124,11 @@ def test_gemini_compares_before_and_after(client, monkeypatch, fixed, status):
 def test_proof_needs_work_started(client):
     complaint = submit(client, citizen_token(client), category="pothole")
     roads = staff_token(client, "officer.roads")
+    client.patch(
+        f"/api/v1/staff/complaints/{complaint['id']}",
+        json={"assigned_to_id": staff_id(client, roads, "roads")},
+        headers=auth_header(roads),
+    )  # taken, but work not started
 
     assert upload_proof(client, complaint["id"], roads).status_code == 409
 

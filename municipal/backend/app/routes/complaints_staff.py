@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, UploadFile
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.agents.verification import verify_fix
@@ -25,6 +25,7 @@ from app.schemas.complaint import (
     MoveWardIn,
     PriorityLevel,
     ProofResponse,
+    ProofReviewIn,
     RemindIn,
     ReviewDecisionIn,
     RoadGroupOut,
@@ -33,7 +34,7 @@ from app.schemas.complaint import (
     TrustOut,
     VerificationOut,
 )
-from app.schemas.user import UserOut
+from app.schemas.user import AvailabilityIn, UserOut
 from app.services import complaints as service
 from app.services import escalation, fairness, live_photo, notifications, push, roads
 from app.services.media import media_root, mime_for, read_image, save_complaint_photo
@@ -198,6 +199,12 @@ def upload_proof(
     """After-photo of the repair, taken at the complaint location; AI checks it before the
     complaint becomes resolved."""
     complaint = service.get_for_staff(db, complaint_id, user)
+    if user.role != "officer" or complaint.assigned_to_id != user.id:
+        raise APIError(
+            403,
+            "FORBIDDEN",
+            "Only the officer this complaint is assigned to uploads the proof (heads verify it)",
+        )
     if complaint.status != "in_progress":
         raise APIError(
             409, "INVALID_STATUS_TRANSITION", "Start work on the complaint before uploading proof"
@@ -258,6 +265,27 @@ def upload_proof(
             photo_check=check.to_json(),
         ),
     )
+
+
+@router.post("/complaints/{complaint_id}/proof-review", response_model=ComplaintOut)
+def review_proof(
+    complaint_id: int, body: ProofReviewIn, db: DB, user: Head, background: BackgroundTasks
+):
+    """Head of department / admin: accept the officer's proof or send it back (API.md §6.5a)."""
+    complaint = service.get_for_staff(db, complaint_id, user)
+    note = (body.note or "").strip() or None
+    service.review_proof(db, complaint, user, body.decision, note)
+    if body.decision == "send_back":
+        notifications.notify_rework(db, complaint, user, note or "")
+    db.commit()
+    db.refresh(complaint)
+    out = service.to_staff_out(complaint)
+    publish_update(complaint, out)
+    if body.decision == "send_back":
+        notification = push.build_status_push(db, complaint, complaint.status, None)
+        if notification:
+            background.add_task(push.deliver, notification)
+    return out
 
 
 @router.post("/complaints/{complaint_id}/comments", response_model=ComplaintOut)
@@ -424,10 +452,52 @@ def list_staff(
         str | None, Query(pattern="^(officer|dept_head|ward_rep|mayor|admin|auditor)$")
     ] = None,
 ):
-    """Staff list for the assignment dropdown (API.md §6.7)."""
+    """Staff list for the assignment dropdown (API.md §6.7). Officers come with availability and
+    the number of complaints they still have open."""
     stmt = select(User).where(User.role != "citizen", User.is_active.is_(True))
     if department:
         stmt = stmt.where(User.department == department)
     if role:
         stmt = stmt.where(User.role == role)
-    return ItemList(items=[UserOut.model_validate(u) for u in db.scalars(stmt.order_by(User.name))])
+    users = list(db.scalars(stmt.order_by(User.name)))
+    load = dict(
+        db.execute(
+            select(Complaint.assigned_to_id, func.count())
+            .where(
+                Complaint.assigned_to_id.in_([u.id for u in users]),
+                Complaint.status.in_(("assigned", "in_progress", "reopened")),
+            )
+            .group_by(Complaint.assigned_to_id)
+        ).all()
+    )
+    items = []
+    for u in users:
+        out = UserOut.model_validate(u)
+        if u.role == "officer":
+            out.available = u.available
+            out.open_complaints = load.get(u.id, 0)
+        else:
+            out.available = None
+        items.append(out)
+    return ItemList(items=items)
+
+
+@router.patch("/users/{user_id}", response_model=UserOut)
+def set_availability(user_id: int, body: AvailabilityIn, db: DB, user: Head):
+    """Mark an officer on leave (skipped by auto-assignment) or back (API.md §6.7)."""
+    officer = db.get(User, user_id)
+    if officer is None or officer.role != "officer" or not officer.is_active:
+        raise APIError(404, "NOT_FOUND", "Officer not found")
+    if user.role == "dept_head" and officer.department != user.department:
+        raise APIError(403, "FORBIDDEN", "Only officers of your own department")
+    officer.available = body.available
+    db.commit()
+    db.refresh(officer)
+    out = UserOut.model_validate(officer)
+    out.open_complaints = db.scalar(
+        select(func.count()).where(
+            Complaint.assigned_to_id == officer.id,
+            Complaint.status.in_(("assigned", "in_progress", "reopened")),
+        )
+    )
+    return out

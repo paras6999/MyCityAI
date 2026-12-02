@@ -196,7 +196,13 @@ export function ComplaintDetailPage({ backTo }: { backTo: string }) {
           {c.ai && <AiAnalysisCard ai={c.ai} />}
           {user?.role !== 'auditor' && (
             <Card title={t('detail.actions')}>
-              <ComplaintActions key={c.updated_at} complaint={c} canEdit={canEdit} role={user?.role} />
+              <ComplaintActions
+                key={c.updated_at}
+                complaint={c}
+                canEdit={canEdit}
+                role={user?.role}
+                userId={user?.id}
+              />
             </Card>
           )}
           <Card title={t('detail.timeline')}>

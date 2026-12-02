@@ -42,6 +42,8 @@ class User(Base):
     ward_id: Mapped[int | None] = mapped_column(ForeignKey("wards.id"))
     language: Mapped[str] = mapped_column(String(2), default="en")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Officers: false = on leave, skipped by the daily auto-assignment (API.md §6.4, §6.7)
+    available: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     # Staff sign-in protection: wrong passwords in a row, and locked until (API.md §4.2)
     failed_logins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

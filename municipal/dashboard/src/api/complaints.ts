@@ -143,6 +143,25 @@ export async function listOfficers(department: Department): Promise<User[]> {
   return data.items
 }
 
+/** Head of department / admin: mark an officer on leave or back (API.md §6.7). */
+export async function setOfficerAvailable(userId: number, available: boolean): Promise<User> {
+  const { data } = await api.patch<User>(`/staff/users/${userId}`, { available })
+  return data
+}
+
+/** Head of department / admin: accept the proof or send it back for rework (API.md §6.5a). */
+export async function reviewProof(
+  id: number,
+  decision: 'accept' | 'send_back',
+  note?: string,
+): Promise<Complaint> {
+  const { data } = await api.post<Complaint>(`/staff/complaints/${id}/proof-review`, {
+    decision,
+    note: note || null,
+  })
+  return data
+}
+
 /** photo_url from the API is a server path like /media/...; images need the full origin. */
 export function mediaUrl(path: string | null): string | null {
   if (!path) return null

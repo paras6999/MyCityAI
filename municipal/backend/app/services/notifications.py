@@ -144,6 +144,31 @@ def notify_review_decided(
     return _add(db, officers, "review", complaint, title, note, skip=actor)
 
 
+def notify_auto_assigned(db: Session, complaint: Complaint, officer: User) -> int:
+    """Daily auto-assignment: the officer gets the work, the head of department is told."""
+    count = _add(
+        db, [officer], "assignment", complaint, f"Assigned to you: {_label(complaint)}",
+        "No officer took this complaint, so it was assigned to you automatically.",
+    )  # fmt: skip
+    count += _add(
+        db, _heads(db, complaint), "assignment", complaint,
+        f"Auto-assigned to {officer.name}: {_label(complaint)}",
+        "No officer took this complaint by the morning.",
+    )  # fmt: skip
+    return count
+
+
+def notify_rework(db: Session, complaint: Complaint, actor: User, note: str) -> int:
+    """The head of department / admin sent the proof back: tell the assigned officer."""
+    officer = db.get(User, complaint.assigned_to_id) if complaint.assigned_to_id else None
+    who = actor.name or actor.role.replace("_", " ")
+    targets = [officer] if officer is not None else _officers(db, complaint)
+    return _add(
+        db, targets, "rework", complaint, f"Sent back for rework: {_label(complaint)}",
+        f"{who}: {note}", skip=actor,
+    )  # fmt: skip
+
+
 # --- reading -------------------------------------------------------------------------
 
 

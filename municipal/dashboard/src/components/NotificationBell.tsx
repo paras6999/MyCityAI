@@ -1,5 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUpCircle, Bell, BellRing, CheckCheck, type LucideIcon, Scale, ShieldQuestion } from 'lucide-react'
+import {
+  ArrowUpCircle,
+  Bell,
+  BellRing,
+  CheckCheck,
+  type LucideIcon,
+  Scale,
+  ShieldQuestion,
+  Undo2,
+  UserCheck,
+} from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -13,6 +23,8 @@ const KIND: Record<StaffNotification['type'], { icon: LucideIcon; tone: string }
   escalation: { icon: ArrowUpCircle, tone: 'bg-accent-light text-accent' },
   appeal: { icon: Scale, tone: 'bg-danger-bg text-danger' },
   review: { icon: ShieldQuestion, tone: 'bg-info-bg text-info' },
+  assignment: { icon: UserCheck, tone: 'bg-primary-light text-primary' },
+  rework: { icon: Undo2, tone: 'bg-danger-bg text-danger' },
 }
 
 const DETAIL_BASE: Partial<Record<StaffRole, string>> = {

@@ -7,6 +7,7 @@ import { homePathFor } from './auth/roles'
 import { useAuth } from './auth/useAuth'
 import { FullPageSpinner } from './components/FullPageSpinner'
 import { AiSuggestions } from './components/AiSuggestions'
+import { OfficersCard } from './components/OfficersCard'
 import { RoadSuggestions } from './components/RoadSuggestions'
 import { DashboardLayout } from './layouts/DashboardLayout'
 import { AnnouncementsPage } from './pages/AnnouncementsPage'
@@ -100,6 +101,7 @@ export default function App() {
               detailBase="/head/complaints"
               header={
                 <>
+                  <OfficersCard />
                   <AiSuggestions />
                   <RoadSuggestions />
                 </>

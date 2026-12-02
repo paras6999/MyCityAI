@@ -42,6 +42,10 @@ export interface User {
   ward_id: number | null
   language: Language
   created_at: string
+  /** Staff list only, officers: false = on leave (skipped by auto-assignment) */
+  available?: boolean | null
+  /** Staff list only, officers: complaints still open with them */
+  open_complaints?: number | null
 }
 
 /** API.md §3.2 */
@@ -194,6 +198,16 @@ export interface Proof {
   method: 'identical' | 'yolo' | 'gemini' | 'none'
   photo_check: PhotoCheck | null
   uploaded_at: string
+  /** Head of department / admin check (API.md §6.5a) */
+  review?: ProofReview | null
+}
+
+export interface ProofReview {
+  decision: 'accept' | 'send_back'
+  by_id: number
+  by_name: string | null
+  note: string | null
+  at: string
 }
 
 /** API.md §3.8 */
@@ -478,7 +492,7 @@ export interface AiSuggestion {
 /** API.md §6.12 — dashboard bell */
 export interface StaffNotification {
   id: number
-  type: 'reminder' | 'escalation' | 'appeal' | 'review'
+  type: 'reminder' | 'escalation' | 'appeal' | 'review' | 'assignment' | 'rework'
   complaint_id: number | null
   title: string
   body: string | null

@@ -54,7 +54,8 @@ def test_staff_actions_views_and_refusals_are_recorded(client, db):
     base = f"/api/v1/staff/complaints/{complaint['id']}"
 
     client.get(base, headers=roads)
-    client.patch(base, json={"status": "in_progress"}, headers=roads)
+    head = auth_header(staff_token(client, "head.roads"))
+    client.patch(base, json={"status": "in_progress"}, headers=head)
     rep = auth_header(staff_token(client, "wardrep.12"))
     assert client.patch(base, json={"status": "resolved"}, headers=rep).status_code == 403
 

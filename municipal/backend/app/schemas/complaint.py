@@ -122,6 +122,15 @@ class AppealIn(BaseModel):
     reason: str = Field(min_length=5, max_length=500)
 
 
+class ProofReviewIn(BaseModel):
+    """POST /staff/complaints/{id}/proof-review (API.md §6.5a)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["accept", "send_back"]
+    note: str | None = Field(default=None, max_length=500)
+
+
 class ReviewDecisionIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -163,6 +172,16 @@ class PhotoCheckOut(BaseModel):
     problems: list[str]
 
 
+class ProofReviewOut(BaseModel):
+    """Head of department / admin check of the proof (API.md §6.5a)."""
+
+    decision: Literal["accept", "send_back"]
+    by_id: int
+    by_name: str | None
+    note: str | None
+    at: AwareDatetime
+
+
 class ProofOut(BaseModel):
     """API.md §3.7 — latest resolution proof."""
 
@@ -174,6 +193,7 @@ class ProofOut(BaseModel):
     method: Literal["identical", "yolo", "gemini", "none"]
     photo_check: PhotoCheckOut | None = None
     uploaded_at: AwareDatetime
+    review: ProofReviewOut | None = None
 
 
 class FeedbackOut(BaseModel):

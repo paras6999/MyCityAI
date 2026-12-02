@@ -3,7 +3,7 @@
 > **This file is the agreement between the Citizen App, the Municipal Dashboard and the backends.**
 > If code and this file disagree, this file wins. Change it only through a Pull Request approved by both owners (see [Rules.md](Rules.md#3-api-contract-rules)).
 
-**Version:** 0.1.19 (draft) · **Last updated:** 2026-11-19
+**Version:** 0.1.20 (draft) · **Last updated:** 2026-12-02
 
 ---
 
@@ -167,6 +167,7 @@ Invalid transitions return `409 INVALID_STATUS_TRANSITION`.
 }
 ```
 `department` only for `officer` and `dept_head`; `ward_id` for `citizen` (home ward) and `ward_rep`.
+Staff list only (§6.7), for officers: `"available": true` (`false` = on leave, skipped by auto-assignment) and `"open_complaints": 3` (assigned to them and not finished: `assigned`, `in_progress`, `reopened`).
 
 ### 3.2 `Ward`
 The 20 official KMC 2025 wards (prabhags). Each elects 4 corporators (ward 20: 5) = 81 seats.
@@ -270,6 +271,7 @@ Same as `Complaint` **minus** `reporter`, `escalation_level`, `assigned_to.id` a
 `ai_verified`: `true` = AI confirmed the fix · `false` = AI says not fixed (latest failed attempt) · `null` = AI could not check (the citizen's confirmation is the check).
 `method`: `identical` (same photo as the complaint) · `yolo` (our model: problem seen before, gone after) · `gemini` (before/after comparison) · `none`.
 Complaints also carry `resolved_at` (time of the last resolution, `null` otherwise).
+`review` (after §6.5a, else absent): `{ "decision": "accept", "by_id": 3, "by_name": "City Engineer", "note": null, "at": "…" }`.
 
 ### 3.8 `Feedback`
 ```json
@@ -523,7 +525,12 @@ Query params (all optional): `status`, `category`, `department`, `ward_id`, `pri
 All fields optional. Roles: `officer`, `dept_head` (own department), `admin`; `ward_rep`, `mayor` → `403`.
 
 Rules:
+- **Who assigns** (work is allotted from above):
+  - `officer` may only **take** an unassigned complaint (`assigned_to_id` = own id) or **return** their own complaint while it is `assigned` (`assigned_to_id: null`, `note` = reason required → back to `new`). Anything else → `403 FORBIDDEN`.
+  - `officer` changes `status` only on complaints assigned to them (`403` otherwise); `rejected` stays allowed on unassigned complaints of their department.
+  - `dept_head` (own department) and `admin` assign and **reassign**; reassigning a complaint that already has an officer, or unassigning it, requires `note` (reason, `400` otherwise).
 - Setting `assigned_to_id` on a `new`/`reopened` complaint also moves it to `assigned`. The assignee must be an active officer of the complaint's department (else `400`).
+- **Auto-assignment** (scheduler, daily at `AUTO_ASSIGN_AT`, default 09:00 IST): every `new`, unassigned complaint created at least 60 min earlier goes to the department's **available** officer with the fewest open complaints (ties: lowest id). Timeline: `assigned` event without actor, note "Auto-assigned: no officer took it". The officer and the head get a staff notification (§6.12, type `assignment`).
 - `status` must follow §2.4 transitions, else `409 INVALID_STATUS_TRANSITION`.
 - `resolved` is only reachable through the proof upload (§6.5); `closed`, `reopened` and `merged` are set by the citizen / system, never by staff → `409`.
 - `rejected` requires `note` (`400` otherwise). A `note` without a status change is stored as a comment.
@@ -533,13 +540,19 @@ Rules:
 ### 6.5 Upload resolution proof
 **`POST /staff/complaints/{id}/proof`** — `multipart/form-data`: `after_photo` (file), `note`, and the live-photo fields `lat`, `lng`, `captured_at`, `location_accuracy_m`, `capture_source` (§5.6 — the photo must be taken **within 100 m of the complaint**). A geotag at the complaint location also counts as "same place" for the AI check.
 
-Only while the complaint is `in_progress` (else `409`). The AI checks the after-photo (see §3.7 `method`):
+Only while the complaint is `in_progress` (else `409`), and **only by the officer it is assigned to** (`403 FORBIDDEN` for anyone else, including the head of department and admin — they verify, §6.5a). The AI checks the after-photo (see §3.7 `method`):
 - `ai_verified: true` or `null` (could not check) → status becomes `resolved`, the reporter (and followers) get a `feedback_request` push.
 - `ai_verified: false` → stays `in_progress`; the reason is added to the timeline. Upload a better photo to try again.
 ```json
 { "complaint": { "...Complaint..." }, "verification": { "ai_verified": false, "ai_confidence": 0.88, "reason": "Pothole still visible (88%)", "method": "yolo", "photo_check": { "live": true, "source": "app", "distance_m": 12.4, "problems": [] } } }
 ```
 `proof.photo_check` on the complaint keeps the same result.
+
+### 6.5a Verify resolution proof (head of department / admin)
+**`POST /staff/complaints/{id}/proof-review`** `{ "decision": "accept" | "send_back", "note": "…" }` — roles `dept_head` (own department), `admin`; only while `resolved` with a proof (else `409 INVALID_STATUS_TRANSITION`).
+- `accept` → `proof.review` is stored; timeline `comment` "Proof accepted by …".
+- `send_back` → `note` required (`400`); status `resolved → in_progress` (timeline `status_changed` with the reason), `resolved_at` cleared, the assigned officer gets a staff notification (type `rework`). The officer uploads a new proof.
+→ `Complaint`
 
 ### 6.6 Comment / escalate
 | Method | Path | Body |
@@ -553,7 +566,9 @@ Escalate errors: `409 ALREADY_ESCALATED` (already above your level), `409 ALREAD
 Automatic escalation (scheduler, every 5 min): when `sla_due_at` passes and the complaint is still open (not `resolved` / `closed` / `rejected` / `merged`), the Escalation Agent raises `escalation_level` by 1 (max 2), adds an `escalated` timeline event and gives the new level `escalation_extra_hours` (24 h) as the new `sla_due_at`. The first missed deadline is remembered and counted as an SLA breach.
 
 ### 6.7 Staff list (for assignment)
-**`GET /staff/users?department=water&role=officer`** → `{ "items": [User] }`
+**`GET /staff/users?department=water&role=officer`** → `{ "items": [User] }` (officers include `available` and `open_complaints`, §3.1)
+
+**`PATCH /staff/users/{id}`** `{ "available": false }` — mark an officer on leave / back. Roles: `dept_head` (officers of own department), `admin`. → `User`
 
 ### 6.8 Dashboard summaries
 **`GET /staff/summary`** — KPI cards for the logged-in role
@@ -992,6 +1007,7 @@ Alert model (text only — there is no image field):
 |---|---|---|---|
 | 0.1.0 | 2026-10-02 | First draft | — |
 | 0.1.1 | 2026-10-02 | Added `GET /wards` (§4.4), OTP/login error codes, `type` in JWT payload | Paras · *Friend: pending* |
+| 0.1.20 | 2026-12-02 | Assignment follows the hierarchy: officers take / return, heads and admin assign / reassign with a reason (§6.4); proof only by the assigned officer (§6.5); proof review `accept` / `send_back` (§6.5a, `proof.review`); officer availability and open counts (§3.1, §6.7, `PATCH /staff/users/{id}`); daily auto-assignment at 09:00; staff notification types `assignment`, `rework` | Paras · *Friend: not affected (dashboard + backend only)* |
 | 0.1.19 | 2026-11-20 | §12 Police system API in detail (Phase 9 built) | Paras · *police only, no app change* |
 | 0.1.18 | 2026-11-19 | `DELETE /auth/me` (citizen closes account); app shows a privacy notice before sign-in | Paras · *Friend: pending (app changes made on Paras's request: login notice, Close my account in Profile)* |
 | 0.1.17 | 2026-11-19 | RTS: second appeal to the admin (§5.7, `appeal.level`, `review.level`); monthly RTS register (§6.17, JSON + CSV) | Paras · *Friend: pending (app: show "Second appeal" when `appeal.level` is 1 and `appeal_until` is set)* |

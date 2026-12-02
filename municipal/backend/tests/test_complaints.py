@@ -212,13 +212,13 @@ def test_assigning_moves_to_assigned_and_logs_timeline(client):
 
 def test_cannot_assign_officer_from_other_department(client):
     complaint = submit(client, citizen_token(client), category="pothole")
-    roads = staff_token(client, "officer.roads")
-    water_officer = staff_id(client, roads, "water")
+    head = staff_token(client, "head.roads")  # heads assign (API.md §6.4)
+    water_officer = staff_id(client, head, "water")
 
     response = client.patch(
         f"/api/v1/staff/complaints/{complaint['id']}",
         json={"assigned_to_id": water_officer},
-        headers=auth_header(roads),
+        headers=auth_header(head),
     )
     assert response.status_code == 400
 
@@ -228,8 +228,11 @@ def test_status_rules(client):
     roads = auth_header(staff_token(client, "officer.roads"))
     url = f"/api/v1/staff/complaints/{complaint['id']}"
 
-    skip = client.patch(url, json={"status": "in_progress"}, headers=roads)
-    assert skip.status_code == 409
+    head = auth_header(staff_token(client, "head.roads"))
+    skip = client.patch(url, json={"status": "in_progress"}, headers=head)
+    assert skip.status_code == 409  # assign first
+    # an officer cannot work on a complaint that is not theirs
+    assert client.patch(url, json={"status": "in_progress"}, headers=roads).status_code == 403
 
     client.patch(
         url,

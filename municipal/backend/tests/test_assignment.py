@@ -1,0 +1,203 @@
+"""Assignment follows the hierarchy, proof only by the assigned officer, proof review by heads,
+officer availability and the daily auto-assignment (API.md §6.4, §6.5, §6.5a, §6.7)."""
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from app.models import Complaint, StaffNotification, TimelineEvent, User
+from app.services import complaints as service
+from app.services import scheduler
+from tests.conftest import auth_header
+from tests.test_complaints import citizen_token, staff_token, submit
+from tests.test_proof import in_progress_complaint, upload_proof
+
+
+@pytest.fixture(autouse=True)
+def media_in_tmp(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.services.media.media_root", lambda: tmp_path)
+
+
+def uid(db, username):
+    return db.query(User).filter(User.username == username).one().id
+
+
+def patch(client, complaint_id, token, **body):
+    return client.patch(
+        f"/api/v1/staff/complaints/{complaint_id}", json=body, headers=auth_header(token)
+    )
+
+
+def test_each_department_has_four_officers(client, db):
+    head = staff_token(client, "head.water")
+    officers = client.get(
+        "/api/v1/staff/users?department=water&role=officer", headers=auth_header(head)
+    ).json()["items"]
+    assert len(officers) == 4
+    assert all(o["available"] is True and o["open_complaints"] == 0 for o in officers)
+
+
+def test_officer_takes_or_returns_but_never_assigns_others(client, db):
+    complaint = submit(client, citizen_token(client), category="pothole")
+    me, colleague = staff_token(client, "officer.roads"), staff_token(client, "officer.roads.2")
+
+    assert (
+        patch(client, complaint["id"], me, assigned_to_id=uid(db, "officer.roads.2")).status_code
+        == 403
+    )
+    taken = patch(client, complaint["id"], me, assigned_to_id=uid(db, "officer.roads")).json()
+    assert taken["status"] == "assigned" and taken["assigned_to"]["id"] == uid(db, "officer.roads")
+    # a colleague cannot take it over or work on it
+    assert (
+        patch(
+            client, complaint["id"], colleague, assigned_to_id=uid(db, "officer.roads.2")
+        ).status_code
+        == 403
+    )
+    assert patch(client, complaint["id"], colleague, status="in_progress").status_code == 403
+
+    # returning needs a reason and sends it back to the head of department's queue
+    assert patch(client, complaint["id"], me, assigned_to_id=None).status_code == 400
+    back = patch(
+        client, complaint["id"], me, assigned_to_id=None, note="Water department work"
+    ).json()
+    assert back["status"] == "new" and back["assigned_to"] is None
+    notes = [e.note for e in db.query(TimelineEvent).filter_by(complaint_id=complaint["id"])]
+    assert "Taken by Er. V. Patil" in notes and "Returned to head: Water department work" in notes
+
+
+def test_head_reassigns_only_with_a_reason(client, db):
+    complaint = submit(client, citizen_token(client), category="pothole")
+    head = staff_token(client, "head.roads")
+    first, second = uid(db, "officer.roads"), uid(db, "officer.roads.3")
+
+    assert patch(client, complaint["id"], head, assigned_to_id=first).json()["status"] == "assigned"
+    assert patch(client, complaint["id"], head, assigned_to_id=second).status_code == 400
+    moved = patch(client, complaint["id"], head, assigned_to_id=second, note="Officer on leave")
+    assert moved.json()["assigned_to"]["id"] == second
+    notes = [e.note for e in db.query(TimelineEvent).filter_by(complaint_id=complaint["id"])]
+    assert "Reassigned to Roads Officer 3: Officer on leave" in notes
+
+
+def test_only_the_assigned_officer_uploads_proof(client):
+    complaint, roads, _ = in_progress_complaint(client)
+    for other in ("head.roads", "admin", "officer.roads.2"):
+        assert upload_proof(client, complaint["id"], staff_token(client, other)).status_code == 403
+    assert upload_proof(client, complaint["id"], roads).status_code == 200
+
+
+def test_head_accepts_or_sends_proof_back(client, db):
+    complaint, roads, _ = in_progress_complaint(client)
+    upload_proof(client, complaint["id"], roads)
+    head = staff_token(client, "head.roads")
+    url = f"/api/v1/staff/complaints/{complaint['id']}/proof-review"
+
+    assert (
+        client.post(url, json={"decision": "send_back"}, headers=auth_header(head)).status_code
+        == 400
+    )
+    assert (
+        client.post(url, json={"decision": "accept"}, headers=auth_header(roads)).status_code == 403
+    )  # officers do not review their own work
+    back = client.post(
+        url, json={"decision": "send_back", "note": "Edges not levelled"}, headers=auth_header(head)
+    ).json()
+    assert back["status"] == "in_progress" and back["proof"]["review"]["decision"] == "send_back"
+    officer = uid(db, "officer.roads")
+    rework = db.query(StaffNotification).filter_by(user_id=officer, type="rework").one()
+    assert "Edges not levelled" in rework.body
+
+    upload_proof(client, complaint["id"], roads)  # new proof, review cleared
+    detail = client.get(
+        f"/api/v1/staff/complaints/{complaint['id']}", headers=auth_header(head)
+    ).json()
+    assert detail["status"] == "resolved" and detail["proof"]["review"] is None
+    ok = client.post(url, json={"decision": "accept"}, headers=auth_header(head)).json()
+    assert ok["proof"]["review"]["decision"] == "accept"
+    # nothing to review once it is not resolved any more
+    assert (
+        client.post(url, json={"decision": "accept"}, headers=auth_header(head)).status_code == 200
+    )
+
+
+def test_head_marks_officers_on_leave_in_own_department_only(client, db):
+    head = staff_token(client, "head.roads")
+    officer = uid(db, "officer.roads.4")
+    out = client.patch(
+        f"/api/v1/staff/users/{officer}", json={"available": False}, headers=auth_header(head)
+    ).json()
+    assert out["available"] is False
+    water = uid(db, "officer.water")
+    assert (
+        client.patch(
+            f"/api/v1/staff/users/{water}", json={"available": False}, headers=auth_header(head)
+        ).status_code
+        == 403
+    )
+    officer_token = staff_token(client, "officer.roads")
+    assert (
+        client.patch(
+            f"/api/v1/staff/users/{officer}",
+            json={"available": True},
+            headers=auth_header(officer_token),
+        ).status_code
+        == 403
+    )
+
+
+def test_auto_assignment_picks_the_least_busy_available_officer(client, db):
+    citizen = citizen_token(client)
+    # ~200 m apart in ward 12, so they are not merged as duplicates
+    spots = [("16.6967", "74.2275"), ("16.6985", "74.2275"), ("16.6967", "74.2293")]
+    complaints = [
+        submit(client, citizen, category="pothole", lat=lat, lng=lng) for lat, lng in spots
+    ]
+    head = staff_token(client, "head.roads")
+    # officer.roads already has work; officer.roads.2 is on leave
+    patch(client, complaints[0]["id"], head, assigned_to_id=uid(db, "officer.roads"))
+    db.query(User).filter(User.username == "officer.roads.2").update({"available": False})
+    old = datetime.now(UTC) - timedelta(hours=10)
+    db.query(Complaint).update({"created_at": old})
+    db.commit()
+
+    done = service.auto_assign_unclaimed(db)
+    db.commit()
+    got = sorted(officer.username for _, officer in done)
+    assert got == ["officer.roads.3", "officer.roads.4"]  # spread out, nobody on leave
+    for complaint, _ in done:
+        db.refresh(complaint)
+        assert complaint.status == "assigned"
+    assert db.query(StaffNotification).filter_by(type="assignment").count() == 0  # job notifies
+
+    # too new: officers can still take it themselves
+    fresh = submit(client, citizen, category="pothole", lat="16.6985", lng="74.2293")
+    assert service.auto_assign_unclaimed(db) == []
+    assert fresh["status"] == "new"
+
+
+def test_auto_assignment_runs_once_each_morning(monkeypatch):
+    calls = []
+    monkeypatch.setattr(scheduler, "_last_auto_assign", None)
+    monkeypatch.setattr(scheduler, "SessionLocal", lambda: _NoDb())
+    monkeypatch.setattr(
+        scheduler.service, "auto_assign_unclaimed", lambda db: calls.append(1) or []
+    )
+    ist = scheduler.IST
+    assert scheduler.auto_assign_job(datetime(2026, 12, 3, 8, 59, tzinfo=ist)) == 0 and calls == []
+    scheduler.auto_assign_job(datetime(2026, 12, 3, 9, 5, tzinfo=ist))
+    scheduler.auto_assign_job(datetime(2026, 12, 3, 10, 0, tzinfo=ist))  # already done today
+    scheduler.auto_assign_job(datetime(2026, 12, 3, 13, 0, tzinfo=ist))
+    assert calls == [1]
+    scheduler.auto_assign_job(datetime(2026, 12, 4, 9, 0, tzinfo=ist))
+    assert calls == [1, 1]
+
+
+class _NoDb:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def commit(self):
+        pass

@@ -366,6 +366,41 @@ def _validate_assignee(db: Session, complaint: Complaint, assignee_id: int) -> U
     return assignee
 
 
+def _check_assignment_allowed(
+    complaint: Complaint, actor: User, assignee_id: int | None, note: str | None
+) -> None:
+    """Officers take unassigned work or return their own; heads / admin assign and reassign
+    (a reason is required to take work away from an officer). API.md §6.4."""
+    current = complaint.assigned_to_id
+    if actor.role == "officer":
+        taking = assignee_id == actor.id and current is None
+        returning = assignee_id is None and current == actor.id
+        if not (taking or returning):
+            raise APIError(
+                403,
+                "FORBIDDEN",
+                "Officers can only take an unassigned complaint or return their own; "
+                "the head of department assigns",
+            )
+        if returning:
+            if complaint.status != "assigned":
+                raise APIError(
+                    409, "INVALID_STATUS_TRANSITION", "Work has started: escalate instead"
+                )
+            if not note:
+                raise APIError(
+                    400, "VALIDATION_ERROR", "Give a reason to return it", [{"field": "note"}]
+                )
+        return
+    if current is not None and assignee_id != current and not note:
+        raise APIError(
+            400,
+            "VALIDATION_ERROR",
+            "Give a reason to reassign or unassign this complaint",
+            [{"field": "note"}],
+        )
+
+
 def update_complaint(db: Session, complaint: Complaint, actor: User, body: ComplaintUpdate) -> None:
     """Apply PATCH /staff/complaints/{id}. Raises APIError on rule violations; caller commits."""
     complaint.last_reminded_at = None  # the department is acting on it
@@ -394,16 +429,32 @@ def update_complaint(db: Session, complaint: Complaint, actor: User, body: Compl
                     _transition(db, complaint, actor, "new", "Moved to another department")
             acted = True
 
-    # 2. Assignment
+    # 2. Assignment — work is allotted from above (API.md §6.4)
     if "assigned_to_id" in changes:
         assignee_id = changes["assigned_to_id"]
+        _check_assignment_allowed(complaint, actor, assignee_id, note)
         if assignee_id is None:
             complaint.assigned_to_id = None
-            add_event(db, complaint, "assigned", actor, note="Unassigned")
+            if actor.role == "officer":  # returned to the head of department
+                add_event(db, complaint, "assigned", actor, note=f"Returned to head: {note}")
+                note = None
+                if complaint.status == "assigned":
+                    _transition(db, complaint, actor, "new", None)
+            else:
+                add_event(db, complaint, "assigned", actor, note=f"Unassigned: {note}")
+                note = None
         elif assignee_id != complaint.assigned_to_id:
             assignee = _validate_assignee(db, complaint, assignee_id)
+            previous = complaint.assigned_to_id
             complaint.assigned_to_id = assignee.id
-            add_event(db, complaint, "assigned", actor, note=f"Assigned to {assignee.name}")
+            if previous is not None:  # reassigned by the head of department / admin
+                text = f"Reassigned to {assignee.name}: {note}"
+                note = None
+            elif assignee.id == actor.id:
+                text = f"Taken by {assignee.name}"
+            else:
+                text = f"Assigned to {assignee.name}"
+            add_event(db, complaint, "assigned", actor, note=text)
             if complaint.status in ("new", "reopened") and "status" not in changes:
                 _transition(db, complaint, actor, "assigned", None)
         acted = True
@@ -411,6 +462,14 @@ def update_complaint(db: Session, complaint: Complaint, actor: User, body: Compl
     # 3. Status
     target = changes.get("status")
     if target and target != complaint.status:
+        if (
+            actor.role == "officer"
+            and complaint.assigned_to_id != actor.id
+            and not (target == "rejected" and complaint.assigned_to_id is None)
+        ):
+            raise APIError(
+                403, "FORBIDDEN", "Only the officer this complaint is assigned to can change it"
+            )
         if target == "resolved":
             raise APIError(
                 409,
@@ -531,6 +590,104 @@ def apply_feedback(
     complaint.updated_at = now
 
 
+def review_proof(
+    db: Session, complaint: Complaint, actor: User, decision: str, note: str | None
+) -> None:
+    """Head of department / admin checks the officer's proof (API.md §6.5a). Caller commits."""
+    if complaint.status != "resolved" or not complaint.proof:
+        raise APIError(
+            409, "INVALID_STATUS_TRANSITION", "Only a resolved complaint with proof can be checked"
+        )
+    who = actor.name or actor.role
+    now = _now()
+    if decision == "send_back":
+        if not note:
+            raise APIError(400, "VALIDATION_ERROR", "Say what must be redone", [{"field": "note"}])
+        _transition(db, complaint, actor, "in_progress", f"Sent back for rework: {note}")
+        complaint.resolved_at = None
+    else:
+        add_event(
+            db,
+            complaint,
+            "comment",
+            actor,
+            note=f"Proof accepted by {who}" + (f": {note}" if note else ""),
+        )
+    complaint.proof = {
+        **complaint.proof,
+        "review": {
+            "decision": decision,
+            "by_id": actor.id,
+            "by_name": who,
+            "note": note,
+            "at": now.isoformat(),
+        },
+    }
+    complaint.updated_at = now
+
+
+def auto_assign_unclaimed(db: Session, min_age_minutes: int = 60) -> list[tuple[Complaint, User]]:
+    """Daily job: `new` complaints nobody took go to the available officer of the department
+    with the fewest open complaints (ties: lowest id). Caller commits. API.md §6.4."""
+    cutoff = _now() - timedelta(minutes=min_age_minutes)
+    waiting = list(
+        db.scalars(
+            select(Complaint)
+            .where(
+                Complaint.status == "new",
+                Complaint.assigned_to_id.is_(None),
+                Complaint.created_at <= cutoff,
+            )
+            .order_by(Complaint.priority_score.desc(), Complaint.created_at)
+        )
+    )
+    open_load = dict(
+        db.execute(
+            select(Complaint.assigned_to_id, func.count())
+            .where(
+                Complaint.assigned_to_id.is_not(None),
+                Complaint.status.in_(("assigned", "in_progress", "reopened")),
+            )
+            .group_by(Complaint.assigned_to_id)
+        ).all()
+    )
+    done: list[tuple[Complaint, User]] = []
+    officers_by_dept: dict[str, list[User]] = {}
+    for complaint in waiting:
+        if complaint.department not in officers_by_dept:
+            officers_by_dept[complaint.department] = list(
+                db.scalars(
+                    select(User)
+                    .where(
+                        User.role == "officer",
+                        User.department == complaint.department,
+                        User.is_active.is_(True),
+                        User.available.is_(True),
+                    )
+                    .order_by(User.id)
+                )
+            )
+        officers = officers_by_dept[complaint.department]
+        if not officers:
+            continue  # nobody available: the head of department decides
+        officer = min(officers, key=lambda o: (open_load.get(o.id, 0), o.id))
+        complaint.assigned_to_id = officer.id
+        complaint.updated_at = _now()
+        add_event(
+            db, complaint, "assigned", note=f"Auto-assigned to {officer.name}: no officer took it"
+        )
+        _transition_system(db, complaint, "assigned")
+        open_load[officer.id] = open_load.get(officer.id, 0) + 1
+        done.append((complaint, officer))
+    return done
+
+
+def _transition_system(db: Session, complaint: Complaint, target: str) -> None:
+    previous = complaint.status
+    complaint.status = target
+    add_event(db, complaint, "status_changed", from_status=previous, to_status=target)
+
+
 def close_stale_resolved(db: Session, hours: int) -> list[Complaint]:
     """Close complaints resolved more than `hours` ago without citizen feedback. Caller commits."""
     cutoff = _now() - timedelta(hours=hours)
@@ -571,6 +728,7 @@ def _proof_out(c: Complaint) -> ProofOut | None:
         method=c.proof.get("method", "none"),
         photo_check=c.proof.get("photo_check"),
         uploaded_at=datetime.fromisoformat(c.proof["uploaded_at"]),
+        review=c.proof.get("review"),
     )
 
 

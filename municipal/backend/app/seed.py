@@ -73,6 +73,20 @@ STAFF = [
     ("officer.electricity", "A. Shinde", "officer", "electricity", None),
     ("officer.drainage", "M. Pawar", "officer", "drainage", None),
     ("officer.health", "Dr. K. More", "officer", "health", None),
+    # More officers per department (placeholder names until the council gives its staff list):
+    # officer.<department>.2 … .4
+    *[
+        (f"officer.{dept}.{n}", f"{label} Officer {n}", "officer", dept, None)
+        for dept, label in (
+            ("water", "Water"),
+            ("roads", "Roads"),
+            ("waste", "Sanitation"),
+            ("electricity", "Electrical"),
+            ("drainage", "Drainage"),
+            ("health", "Health"),
+        )
+        for n in (2, 3, 4)
+    ],
     *ward_rep_accounts(),
 ]
 
