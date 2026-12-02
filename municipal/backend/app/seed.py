@@ -172,8 +172,10 @@ def seed_demo(db: Session) -> int:
     rng = random.Random(42)
     now = datetime.now(UTC)
 
+    numbers = sorted(wards)
     for category, ward_number, hours_ago, priority, status, description in DEMO_COMPLAINTS:
-        ward = wards[ward_number]
+        # the sample list uses Kolhapur ward numbers; smaller councils wrap around
+        ward = wards.get(ward_number) or wards[numbers[(ward_number - 1) % len(numbers)]]
         complaint = create_complaint(
             db,
             reporter=citizen,
