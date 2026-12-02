@@ -626,9 +626,15 @@ def review_proof(
     complaint.updated_at = now
 
 
+SHARE_WINDOW_DAYS = 30  # auto-assignment shares out new work equally over this window
+
+
 def auto_assign_unclaimed(db: Session, min_age_minutes: int = 60) -> list[tuple[Complaint, User]]:
     """Daily job: `new` complaints nobody took go to the available officer of the department
-    with the fewest open complaints (ties: lowest id). Caller commits. API.md §6.4."""
+    who received the FEWEST complaints in the last 30 days, finished or not (ties: lowest id).
+    Equal share: a fast officer does not get more work for clearing theirs; a slow officer's
+    pending list is the head of department's to rebalance by reassigning. Caller commits.
+    API.md §6.4."""
     cutoff = _now() - timedelta(minutes=min_age_minutes)
     waiting = list(
         db.scalars(
@@ -641,13 +647,11 @@ def auto_assign_unclaimed(db: Session, min_age_minutes: int = 60) -> list[tuple[
             .order_by(Complaint.priority_score.desc(), Complaint.created_at)
         )
     )
-    open_load = dict(
+    since = _now() - timedelta(days=SHARE_WINDOW_DAYS)
+    share = dict(
         db.execute(
             select(Complaint.assigned_to_id, func.count())
-            .where(
-                Complaint.assigned_to_id.is_not(None),
-                Complaint.status.in_(("assigned", "in_progress", "reopened")),
-            )
+            .where(Complaint.assigned_to_id.is_not(None), Complaint.created_at >= since)
             .group_by(Complaint.assigned_to_id)
         ).all()
     )
@@ -670,14 +674,14 @@ def auto_assign_unclaimed(db: Session, min_age_minutes: int = 60) -> list[tuple[
         officers = officers_by_dept[complaint.department]
         if not officers:
             continue  # nobody available: the head of department decides
-        officer = min(officers, key=lambda o: (open_load.get(o.id, 0), o.id))
+        officer = min(officers, key=lambda o: (share.get(o.id, 0), o.id))
         complaint.assigned_to_id = officer.id
         complaint.updated_at = _now()
         add_event(
             db, complaint, "assigned", note=f"Auto-assigned to {officer.name}: no officer took it"
         )
         _transition_system(db, complaint, "assigned")
-        open_load[officer.id] = open_load.get(officer.id, 0) + 1
+        share[officer.id] = share.get(officer.id, 0) + 1
         done.append((complaint, officer))
     return done
 

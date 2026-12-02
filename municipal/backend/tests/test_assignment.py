@@ -145,7 +145,7 @@ def test_head_marks_officers_on_leave_in_own_department_only(client, db):
     )
 
 
-def test_auto_assignment_picks_the_least_busy_available_officer(client, db):
+def test_auto_assignment_spreads_work_and_skips_officers_on_leave(client, db):
     citizen = citizen_token(client)
     # ~200 m apart in ward 12, so they are not merged as duplicates
     spots = [("16.6967", "74.2275"), ("16.6985", "74.2275"), ("16.6967", "74.2293")]
@@ -201,3 +201,23 @@ class _NoDb:
 
     def commit(self):
         pass
+
+
+def test_auto_assignment_gives_everyone_an_equal_share(client, db):
+    """A fast officer who cleared their work does not get more; a slow one is not spared."""
+    citizen = citizen_token(client)
+    spots = [("16.6967", "74.2275"), ("16.6985", "74.2275"), ("16.6967", "74.2293"),
+             ("16.6985", "74.2293")]  # fmt: skip
+    made = [submit(client, citizen, category="pothole", lat=a, lng=b)["id"] for a, b in spots]
+    fast, slow = uid(db, "officer.roads"), uid(db, "officer.roads.2")
+    rows = {c.id: c for c in db.query(Complaint).filter(Complaint.id.in_(made))}
+    # officer.roads already finished two this month; officer.roads.2 sits on one
+    for cid, officer, status in ((made[0], fast, "resolved"), (made[1], fast, "closed"),
+                                 (made[2], slow, "in_progress")):  # fmt: skip
+        rows[cid].assigned_to_id, rows[cid].status = officer, status
+    db.query(Complaint).update({"created_at": datetime.now(UTC) - timedelta(hours=10)})
+    db.commit()
+
+    ((complaint, officer),) = service.auto_assign_unclaimed(db)
+    assert complaint.id == made[3]
+    assert officer.username == "officer.roads.3"  # fewest received this month, not fewest open
