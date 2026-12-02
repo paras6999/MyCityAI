@@ -52,15 +52,20 @@ export function OfficersCard() {
                 )}
               </div>
             </div>
-            <label className="flex shrink-0 items-center gap-1.5 text-xs">
-              <input
-                type="checkbox"
-                checked={officer.available !== false}
-                disabled={toggle.isPending}
-                onChange={(event) => toggle.mutate({ id: officer.id, available: event.target.checked })}
-              />
-              {officer.available === false ? t('actions.onLeave') : t('officers.available')}
-            </label>
+            {officer.on_leave_until ? (
+              // approved leave request: the dates decide, not the tick box (API.md §6.18)
+              <span className="shrink-0 text-xs font-medium text-info">{t('officers.onApprovedLeave')}</span>
+            ) : (
+              <label className="flex shrink-0 items-center gap-1.5 text-xs">
+                <input
+                  type="checkbox"
+                  checked={officer.available !== false}
+                  disabled={toggle.isPending}
+                  onChange={(event) => toggle.mutate({ id: officer.id, available: event.target.checked })}
+                />
+                {officer.available === false ? t('actions.onLeave') : t('officers.available')}
+              </label>
+            )}
           </li>
         ))}
       </ul>

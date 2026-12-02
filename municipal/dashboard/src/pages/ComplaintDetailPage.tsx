@@ -49,6 +49,7 @@ export function ComplaintDetailPage({ backTo }: { backTo: string }) {
   const location = useLocation()
   const from = (location.state as { from?: string } | null)?.from
   const complaintId = Number(id)
+  const validId = Number.isInteger(complaintId) && complaintId > 0
   const { user } = useAuth()
   const { byId: wards } = useWards()
 
@@ -56,6 +57,7 @@ export function ComplaintDetailPage({ backTo }: { backTo: string }) {
     queryKey: ['complaint', complaintId],
     queryFn: () => getComplaint(complaintId),
     retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2,
+    enabled: validId,
   })
   const timeline = useQuery({
     queryKey: ['timeline', complaintId],
@@ -76,6 +78,14 @@ export function ComplaintDetailPage({ backTo }: { backTo: string }) {
     </Link>
   )
 
+  if (!validId) {
+    return (
+      <div className="space-y-4">
+        {back}
+        <p className="rounded-lg bg-danger-bg px-4 py-3 text-sm text-danger">{t('detail.notFound')}</p>
+      </div>
+    )
+  }
   if (complaint.isPending) return <p className="text-sm text-muted">{t('common.loading')}</p>
   if (complaint.isError) {
     const notFound = complaint.error instanceof ApiError && complaint.error.status === 404

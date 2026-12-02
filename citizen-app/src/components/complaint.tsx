@@ -3,7 +3,8 @@ import { useRouter } from 'expo-router'
 import type { Complaint, PriorityLevel, Status, TimelineEvent } from '../api/types'
 import { useI18n } from '../i18n'
 import { CATEGORY_ICONS, PRIORITY_TONE, STATUS_TONE, categoryKey, priorityKey, statusKey } from '../lib/domain'
-import { formatDate, formatDateTime, shortLocation } from '../lib/format'
+import { useWardNames } from '../hooks/useWardNames'
+import { formatDate, formatDateTime, placeLabel } from '../lib/format'
 import { colors, radius, spacing, toneColors } from '../theme'
 import { Card, Icon, Pill, Text } from './ui'
 
@@ -20,7 +21,9 @@ export function PriorityBadge({ level }: { level: PriorityLevel }) {
 export function ComplaintCard({ complaint }: { complaint: Complaint }) {
   const router = useRouter()
   const { t, language } = useI18n()
-  const place = shortLocation(complaint.location.address, complaint.location.lat, complaint.location.lng)
+  const wards = useWardNames()
+  const { address, ward_id } = complaint.location
+  const place = placeLabel(address, ward_id ? wards.get(ward_id) : undefined, t('detail.pinnedLocation'))
   return (
     <Card
       onPress={() => router.push({ pathname: '/complaint/[id]', params: { id: String(complaint.id) } })}
@@ -56,17 +59,30 @@ const TIMELINE_ICON = {
   created: 'file-document-edit-outline', classified: 'robot-outline', merged: 'call-merge', assigned: 'account-check-outline',
   status_changed: 'progress-wrench', escalated: 'arrow-up-bold-circle-outline', proof_uploaded: 'camera-outline',
   proof_verified: 'check-decagram-outline', feedback: 'star-outline', reopened: 'restart', comment: 'comment-text-outline',
-  auto_reply: 'message-reply-text-outline',
+  auto_reply: 'message-reply-text-outline', appealed: 'gavel', review_decided: 'scale-balance',
 } as const
 
-export function Timeline({ events }: { events: TimelineEvent[] }) {
+/**
+ * Assigning a complaint writes an "assigned" event and a separate status change to "assigned"
+ * (an appeal does the same with "appealed"). Show such a pair once.
+ */
+function withoutEchoes(events: TimelineEvent[]): TimelineEvent[] {
+  return events.filter((event, i) => {
+    if (event.type !== 'status_changed' || event.note || !event.to_status) return true
+    const neighbours = [events[i - 1], events[i + 1]]
+    return !neighbours.some((other) => other && other.type === event.to_status)
+  })
+}
+
+export function Timeline({ events: all }: { events: TimelineEvent[] }) {
   const { t, language } = useI18n()
+  const events = withoutEchoes(all)
   return (
     <View>
       {events.map((event, index) => {
         const last = index === events.length - 1
         const status = event.to_status
-        const tone = status ? toneColors[STATUS_TONE[status]] : toneColors.info
+        const tone = (status && toneColors[STATUS_TONE[status]]) || toneColors.info
         const known = event.type in TIMELINE_ICON
         const title = event.type === 'status_changed' && status ? t(statusKey(status)) : known ? t(`timeline.${event.type}` as 'timeline.created') : event.type
         return (

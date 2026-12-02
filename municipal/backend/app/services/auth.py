@@ -12,7 +12,7 @@ from app.models import OtpCode, User
 from app.models.user import STAFF_ROLES
 from app.schemas.auth import OtpTokenResponse, TokenResponse
 from app.schemas.user import UserOut
-from app.services import audit
+from app.services import audit, sms
 
 logger = logging.getLogger(__name__)
 
@@ -39,17 +39,27 @@ def request_otp(db: Session, phone: str) -> int:
     if existing and now - _as_utc(existing.sent_at) < resend_after:
         raise APIError(429, "RATE_LIMITED", "Please wait before requesting another OTP")
 
-    code = settings.dev_otp if not settings.is_production else f"{secrets.randbelow(10**6):06d}"
+    use_sms = sms.configured()
+    if settings.is_production and not use_sms:
+        # A random code nobody receives would lock every citizen out; say so instead.
+        raise APIError(503, "SMS_NOT_CONFIGURED", "Sign-in by SMS is not available yet")
+    code = f"{secrets.randbelow(10**6):06d}" if use_sms else settings.dev_otp
     record = existing or OtpCode(phone=phone)
     record.code_hash = hash_secret(code)
     record.sent_at = now
     record.expires_at = now + timedelta(seconds=settings.otp_ttl_seconds)
     record.attempts = 0
     db.add(record)
+    if use_sms:
+        try:
+            sms.send_otp(phone, code)
+        except sms.SmsError as exc:
+            db.rollback()
+            raise APIError(502, "SMS_FAILED", "Could not send the SMS, please try again") from exc
     db.commit()
 
-    # SMS sending is not part of the prototype; in development the code is fixed and logged.
-    if not settings.is_production:
+    if not use_sms:
+        # Development without an SMS provider: the code is fixed (DEV_OTP) and logged.
         logger.info("Development OTP for %s is %s", phone, code)
     return settings.otp_ttl_seconds
 

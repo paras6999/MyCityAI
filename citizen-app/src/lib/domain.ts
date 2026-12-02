@@ -31,17 +31,17 @@ export const CATEGORY_ICONS: Record<Category, IconName> = {
 
 export const STATUS_TONE: Record<Status, Tone> = {
   new: 'neutral', merged: 'neutral', assigned: 'warning', in_progress: 'info',
-  resolved: 'accent', closed: 'success', reopened: 'danger', rejected: 'neutral',
+  resolved: 'accent', closed: 'success', reopened: 'danger', rejected: 'neutral', appealed: 'warning',
 }
 
 export const PRIORITY_TONE: Record<PriorityLevel, Tone> = {
   low: 'success', medium: 'warning', high: 'danger', critical: 'critical',
 }
 
-/** Home / list tabs group the eight backend statuses into the three the citizen cares about. */
+/** Home / list tabs group the backend statuses into the three the citizen cares about. */
 export type StatusGroup = 'all' | 'pending' | 'progress' | 'resolved'
 export const STATUS_GROUPS: Record<Exclude<StatusGroup, 'all'>, Status[]> = {
-  pending: ['new', 'merged', 'reopened'],
+  pending: ['new', 'merged', 'reopened', 'appealed'],
   progress: ['assigned', 'in_progress'],
   resolved: ['resolved', 'closed'],
 }

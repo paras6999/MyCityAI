@@ -29,6 +29,14 @@ class Settings(BaseSettings):
     login_max_failures: int = 5
     login_lock_minutes: int = 15
     dev_otp: str = "123456"
+    # OTP by SMS (India: needs DLT registration of the sender and template with the provider).
+    # none = no SMS: development uses DEV_OTP; production refuses OTP requests (503).
+    sms_provider: str = "none"  # none | msg91 | twofactor
+    sms_api_key: str | None = None
+    # msg91: the DLT-approved OTP template id · twofactor: the template name
+    sms_template: str | None = None
+    # FastAPI's /docs, /redoc and /openapi.json; switch off on a public server
+    api_docs: bool = True
 
     seed_staff_password: str = "mycity-dev"
 

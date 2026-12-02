@@ -67,6 +67,7 @@ export default function App() {
             <ComplaintQueuePage
               titleKey="nav.myComplaints"
               detailBase="/officer/complaints"
+              openByDefault
               header={
                 <>
                   <MyLeaveCard />
@@ -102,6 +103,7 @@ export default function App() {
             <ComplaintQueuePage
               titleKey="nav.departmentQueue"
               detailBase="/head/complaints"
+              openByDefault
               header={
                 <>
                   <LeaveRequestsCard />

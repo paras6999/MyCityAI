@@ -73,6 +73,8 @@ def list_complaints(
     handled: bool | None = None,
     sla: service.SlaFilter | None = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
+    open: bool = False,  # noqa: A002 — query parameter name from API.md §6.2
+    assigned: Literal["me", "unassigned"] | None = None,
     sort: service.SortOption = "priority",
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
@@ -92,6 +94,9 @@ def list_complaints(
         handled=handled,
         sla=sla,
         q=q,
+        open_only=open,
+        assigned=assigned,
+        user=user,
     )
     items, total = service.paginate(db, service.apply_sort(stmt, sort), page, page_size)
     return Page(

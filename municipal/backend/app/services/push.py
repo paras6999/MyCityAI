@@ -31,6 +31,12 @@ STATUS_MESSAGES: dict[str, dict[str, str]] = {
         "mr": "तुमची तक्रार {code} सोडवली गेली आहे. कृपया ॲपमध्ये खात्री करा किंवा पुन्हा उघडा.",
         "hi": "आपकी शिकायत {code} हल कर दी गई है। कृपया ऐप में पुष्टि करें या फिर से खोलें।",
     },
+    # Only the auto-close job sends this; a citizen who confirms closes it themselves.
+    "closed": {
+        "en": "Your complaint {code} was closed as resolved: no reply came within 72 hours. Report it again if the problem is back.",  # noqa: E501
+        "mr": "तुमची तक्रार {code} सोडवलेली म्हणून बंद केली: ७२ तासांत उत्तर आले नाही. समस्या पुन्हा आल्यास परत तक्रार करा.",  # noqa: E501
+        "hi": "आपकी शिकायत {code} हल मानकर बंद की गई: 72 घंटों में जवाब नहीं आया। समस्या फिर हो तो दोबारा शिकायत करें।",  # noqa: E501
+    },
     "merged": {
         "en": "Your complaint {code} was grouped with other reports of the same problem; you will get updates of the joint work.",  # noqa: E501
         "mr": "तुमची तक्रार {code} त्याच समस्येच्या इतर तक्रारींसोबत जोडली आहे; एकत्रित कामाची माहिती तुम्हाला मिळत राहील.",  # noqa: E501

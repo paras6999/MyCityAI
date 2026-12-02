@@ -99,7 +99,8 @@ export function Input({ label, error, hint, multiline, style, ...rest }: TextInp
 }
 
 export function Pill({ label, tone, icon }: { label: string; tone: Tone; icon?: IconName }) {
-  const { fg, bg } = toneColors[tone]
+  // an unknown tone (e.g. a status added on the server later) must never crash a list
+  const { fg, bg } = toneColors[tone] ?? toneColors.neutral
   return (
     <View style={[styles.pill, { backgroundColor: bg }]}>
       {icon ? <Icon name={icon} size={12} color={fg} /> : null}
@@ -131,7 +132,7 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
 }
 
 export function Banner({ tone, icon, children }: { tone: Tone; icon: IconName; children: ReactNode }) {
-  const { fg, bg } = toneColors[tone]
+  const { fg, bg } = toneColors[tone] ?? toneColors.neutral
   return (
     <View style={[styles.banner, { backgroundColor: bg }]} accessibilityRole="alert">
       <Icon name={icon} color={fg} size={20} />

@@ -3,7 +3,7 @@
 > **This file is the agreement between the Citizen App, the Municipal Dashboard and the backends.**
 > If code and this file disagree, this file wins. Change it only through a Pull Request approved by both owners (see [Rules.md](Rules.md#3-api-contract-rules)).
 
-**Version:** 0.1.21 (draft) · **Last updated:** 2026-12-03
+**Version:** 0.1.22 (draft) · **Last updated:** 2026-12-03
 
 ---
 
@@ -317,6 +317,9 @@ Complaints also carry `resolved_at` (time of the last resolution, `null` otherwi
 → `200 { "sent": true, "expires_in": 300 }` · In development the OTP is always `123456` and is also printed in the backend log.
 Requesting again within 30 s → `429 RATE_LIMITED`.
 
+**SMS delivery** (`SMS_PROVIDER` = `msg91` \| `twofactor`, with `SMS_API_KEY` and the DLT-approved `SMS_TEMPLATE`): the backend makes a random 6-digit code and the provider only delivers it; the fixed development code then no longer works. Without a provider the fixed development code is used — but with `APP_ENV=production` the request is refused instead.
+Errors: `503 SMS_NOT_CONFIGURED` (production without an SMS provider), `502 SMS_FAILED` (the provider did not accept the message — nothing is stored, try again).
+
 **`POST /auth/otp/verify`**
 ```json
 { "phone": "+919876543210", "otp": "123456" }
@@ -506,7 +509,7 @@ Backend files: `routes/complaints_staff.py`, `routes/ward.py`, `routes/mayor.py`
 ### 6.2 Complaint queue
 **`GET /staff/complaints`**
 
-Query params (all optional): `status`, `category`, `department`, `ward_id`, `priority_level`, `escalation_level`, `escalated` (`true` = escalation inbox: open and level ≥ 1), `reminded` (`true` = open and reminded by a head of department / admin, not acted on yet), `sla` (`overdue` \| `due_soon`), `q` (text search), `sort` (`priority` default \| `created_at` \| `sla_due_at`), `page`, `page_size`
+Query params (all optional): `status`, `category`, `department`, `ward_id`, `priority_level`, `escalation_level`, `escalated` (`true` = escalation inbox: open and level ≥ 1), `reminded` (`true` = open and reminded by a head of department / admin, not acted on yet), `sla` (`overdue` \| `due_soon`), `q` (text search), `sort` (`priority` default \| `created_at` \| `sla_due_at`), `open` (`true` = hide finished complaints: `closed`, `rejected`, `merged`; ignored when `status` is given), `assigned` (`me` = assigned to the caller \| `unassigned`), `page`, `page_size`
 
 → paginated `Complaint`. Without a `status` filter, `merged` reports are left out (they are listed under their original via §6.3 duplicates); use `status=merged` to see them.
 
@@ -529,8 +532,9 @@ Rules:
   - `officer` may only **take** an unassigned complaint (`assigned_to_id` = own id) or **return** their own complaint while it is `assigned` (`assigned_to_id: null`, `note` = reason required → back to `new`). Anything else → `403 FORBIDDEN`.
   - `officer` changes `status` only on complaints assigned to them (`403` otherwise); `rejected` stays allowed on unassigned complaints of their department.
   - `dept_head` (own department) and `admin` assign and **reassign**; reassigning a complaint that already has an officer, or unassigning it, requires `note` (reason, `400` otherwise).
+- Only `new`, `assigned`, `in_progress` and `reopened` complaints can be assigned; anything else (resolved, closed, rejected, appealed, merged) → `409 INVALID_STATUS_TRANSITION`.
 - Setting `assigned_to_id` on a `new`/`reopened` complaint also moves it to `assigned`. The assignee must be an active officer of the complaint's department (else `400`).
-- **Auto-assignment** (scheduler, daily at `AUTO_ASSIGN_AT`, default 09:00 IST): every `new`, unassigned complaint created at least 60 min earlier goes to the department's **available** officer (not marked `available: false`, not on approved leave today, §6.18) who **received the fewest complaints in the last 30 days**, finished or not (ties: lowest id) — an equal share for everyone; an officer with a long pending list is not skipped, the head of department reassigns their work. Timeline: `assigned` event without actor, note "Auto-assigned: no officer took it". The officer and the head get a staff notification (§6.12, type `assignment`).
+- **Auto-assignment** (scheduler, daily at `AUTO_ASSIGN_AT`, default 09:00 IST): every `new`, unassigned complaint created at least 60 min earlier goes to the department's **available** officer (not marked `available: false`, not on approved leave today, §6.18) who **received the fewest complaints in the last 30 days**, finished or not (ties: lowest id) — an equal share for everyone; an officer with a long pending list is not skipped, the head of department reassigns their work. Timeline: `assigned` event without actor, note "Auto-assigned: no officer took it". The officer and the head get a staff notification (§6.12, type `assignment`); the citizen gets the `assigned` push (§10.2). If the run fails it is retried at the next scheduler tick the same day.
 - `status` must follow §2.4 transitions, else `409 INVALID_STATUS_TRANSITION`.
 - `resolved` is only reachable through the proof upload (§6.5); `closed`, `reopened` and `merged` are set by the citizen / system, never by staff → `409`.
 - `rejected` requires `note` (`400` otherwise). A `note` without a status change is stored as a comment.
@@ -925,7 +929,7 @@ The Citizen App is built with Expo, so the backend sends notifications through t
 
 App side: request permission and get the token with `Notifications.getExpoPushTokenAsync()` (expo-notifications), then `POST /auth/device-token` with `{ "token": "ExponentPushToken[...]", "platform": "android" }`. Only Expo push tokens are accepted (`400` otherwise). Call `DELETE /auth/device-token` on logout.
 
-Sent today for these status changes: `assigned`, `in_progress`, `rejected` (body includes the reason) and `resolved` (as `type: "feedback_request"` — open the complaint with Confirm / Reopen buttons). The message is in the citizen's `language`. More types arrive with later phases.
+Sent today for these status changes: `assigned` (also after auto-assignment), `in_progress`, `rejected` (body includes the reason), `resolved` (as `type: "feedback_request"` — open the complaint with Confirm / Reopen buttons) and `closed` when the system closes a resolved complaint after 72 h without a reply. The message is in the citizen's `language`. More types arrive with later phases.
 
 Push `data` payload:
 ```json
@@ -1028,6 +1032,7 @@ Alert model (text only — there is no image field):
 |---|---|---|---|
 | 0.1.0 | 2026-10-02 | First draft | — |
 | 0.1.1 | 2026-10-02 | Added `GET /wards` (§4.4), OTP/login error codes, `type` in JWT payload | Paras · *Friend: pending* |
+| 0.1.22 | 2026-12-03 | OTP by SMS provider (`SMS_PROVIDER`), `503 SMS_NOT_CONFIGURED` in production without one, `502 SMS_FAILED` (§4.1); queue filters `open`, `assigned` (§6.2); only open complaints can be assigned (§6.4); citizen push on auto-assignment and auto-close (§10.2) | Paras · *Friend: citizen app shows appeals (§5.7), handles the new OTP errors* |
 | 0.1.21 | 2026-12-03 | Officer leave requests approved by the head of department (§6.18); auto-assignment skips officers on approved leave; staff list `on_leave_until` (§3.1); staff notification type `leave` | Paras · *Friend: not affected (dashboard + backend only)* |
 | 0.1.20 | 2026-12-02 | Assignment follows the hierarchy: officers take / return, heads and admin assign / reassign with a reason (§6.4); proof only by the assigned officer (§6.5); proof review `accept` / `send_back` (§6.5a, `proof.review`); officer availability and open counts (§3.1, §6.7, `PATCH /staff/users/{id}`); daily auto-assignment at 09:00; staff notification types `assignment`, `rework` | Paras · *Friend: not affected (dashboard + backend only)* |
 | 0.1.19 | 2026-11-20 | §12 Police system API in detail (Phase 9 built) | Paras · *police only, no app change* |

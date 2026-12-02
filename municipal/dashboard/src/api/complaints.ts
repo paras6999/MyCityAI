@@ -31,6 +31,10 @@ export interface ComplaintFilters {
   /** Ward reps' shared inbox: has any rep acted on it yet? */
   handled?: boolean
   sla?: 'overdue' | 'due_soon'
+  /** Only complaints still to be finished (not closed / rejected / merged). */
+  open?: boolean
+  /** 'me' = assigned to the signed-in officer; 'unassigned' = nobody took it yet. */
+  assigned?: 'me' | 'unassigned'
   q?: string
   sort?: 'priority' | 'created_at' | 'sla_due_at'
   page?: number

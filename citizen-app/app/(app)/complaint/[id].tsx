@@ -8,13 +8,15 @@ import { PriorityBadge, StatusBadge, Timeline } from '../../../src/components/co
 import { Screen } from '../../../src/components/Screen'
 import { ScreenHeader } from '../../../src/components/ScreenHeader'
 import { ErrorState, Skeleton } from '../../../src/components/feedback'
+import { AppealCard } from '../../../src/components/Appeal'
 import { FeedbackCard, ProofCard } from '../../../src/components/Resolution'
 import { LocationMap } from '../../../src/components/map/LocationMap'
 import { Banner, Button, Card, Icon, SectionHeader, Text } from '../../../src/components/ui'
 import { useQuery } from '../../../src/hooks/useApi'
+import { useWardNames } from '../../../src/hooks/useWardNames'
 import { useI18n } from '../../../src/i18n'
 import { CATEGORY_ICONS, categoryKey, errorMessage } from '../../../src/lib/domain'
-import { formatCoords, formatDateTime } from '../../../src/lib/format'
+import { formatDateTime, placeLabel } from '../../../src/lib/format'
 import { colors, radius, spacing } from '../../../src/theme'
 
 const TRACK: { status: Status; reached: Status[] }[] = [
@@ -32,7 +34,10 @@ export default function ComplaintDetailScreen() {
   const detail = useQuery(() => complaintsApi.detail(complaintId), [complaintId])
   const timeline = useQuery(() => complaintsApi.timeline(complaintId).then((r) => r.items), [complaintId])
   const [refreshing, setRefreshing] = useState(false)
+  const wards = useWardNames()
   const complaint = detail.data
+  // the officer's reason is the note on the last change to "rejected"
+  const rejectionNote = [...(timeline.data ?? [])].reverse().find((e) => e.to_status === 'rejected')?.note ?? null
 
   const refresh = async () => {
     setRefreshing(true)
@@ -78,10 +83,10 @@ export default function ComplaintDetailScreen() {
                 <InfoRow icon={CATEGORY_ICONS[complaint.category]} label={t('detail.category')} value={t(categoryKey(complaint.category))} />
                 {complaint.description ? <InfoRow icon="text-box-outline" label={t('detail.description')} value={complaint.description} /> : null}
                 <InfoRow icon="calendar-outline" label={t('detail.date')} value={formatDateTime(complaint.created_at, language)} />
-                <InfoRow icon="map-marker-outline" label={t('detail.location')} value={complaint.location.address || formatCoords(complaint.location.lat, complaint.location.lng)} />
+                <InfoRow icon="map-marker-outline" label={t('detail.location')} value={placeLabel(complaint.location.address, complaint.location.ward_id ? wards.get(complaint.location.ward_id) : undefined, t('detail.pinnedLocation'))} />
                 <InfoRow icon="office-building-outline" label={t('detail.department')} value={t(`dept.${complaint.department}`)} />
                 {complaint.assigned_to?.name ? <InfoRow icon="account-check-outline" label={t('detail.assignee')} value={complaint.assigned_to.name} /> : null}
-                {!['resolved', 'closed', 'rejected', 'merged'].includes(complaint.status) ? (
+                {!['resolved', 'closed', 'rejected', 'appealed', 'merged'].includes(complaint.status) ? (
                   <InfoRow icon="clock-check-outline" label={t('detail.sla')} value={formatDateTime(complaint.sla_due_at, language)} />
                 ) : null}
                 {complaint.duplicate_count > 0 ? <InfoRow icon="account-group-outline" label="" value={t('detail.reports', { n: complaint.duplicate_count + 1 })} /> : null}
@@ -105,6 +110,7 @@ export default function ComplaintDetailScreen() {
 
             <ProofCard complaint={complaint} />
             <FeedbackCard complaint={complaint} onUpdated={refresh} />
+            <AppealCard complaint={complaint} rejectionNote={rejectionNote} onUpdated={refresh} />
 
             <View>
               <SectionHeader title={t('detail.timeline')} />
@@ -128,7 +134,7 @@ export default function ComplaintDetailScreen() {
 
 function ProgressTrack({ status }: { status: Status }) {
   const { t } = useI18n()
-  if (status === 'rejected') return null
+  if (status === 'rejected' || status === 'appealed') return null
   return (
     <Card style={styles.track}>
       {TRACK.map((step, index) => {

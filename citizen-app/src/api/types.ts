@@ -6,7 +6,8 @@ export type Category =
   | 'pothole' | 'road_damage' | 'garbage' | 'illegal_dumping' | 'water_leakage' | 'no_water_supply'
   | 'pipeline_burst' | 'contaminated_water' | 'streetlight' | 'power_outage' | 'drainage_overflow'
   | 'waterlogging' | 'fallen_tree' | 'stray_animals' | 'other'
-export type Status = 'new' | 'merged' | 'assigned' | 'in_progress' | 'resolved' | 'closed' | 'reopened' | 'rejected'
+export type Status =
+  | 'new' | 'merged' | 'assigned' | 'in_progress' | 'resolved' | 'closed' | 'reopened' | 'rejected' | 'appealed'
 export type PriorityLevel = 'low' | 'medium' | 'high' | 'critical'
 
 export interface User {
@@ -57,6 +58,14 @@ export interface Proof {
   uploaded_at: string
 }
 
+/** docs/API.md §5.7 — level 2 = second appeal, decided by the Chief Officer / Commissioner. */
+export interface Appeal {
+  reason: string
+  status: 'pending' | 'accepted' | 'rejected'
+  note: string | null
+  level?: 1 | 2
+}
+
 /** docs/API.md §3.8 */
 export interface Feedback {
   action: 'confirm' | 'reopen' | 'auto_closed'
@@ -87,6 +96,9 @@ export interface Complaint {
   feedback: Feedback | null
   photo_check?: PhotoCheck | null
   resolved_at?: string | null
+  /** docs/API.md §5.7: set while an appeal is still possible (show the Appeal button until then). */
+  appeal_until?: string | null
+  appeal?: Appeal | null
   created_at: string
   updated_at: string
 }

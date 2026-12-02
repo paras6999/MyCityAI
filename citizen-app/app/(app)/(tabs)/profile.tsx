@@ -14,6 +14,7 @@ import type { TranslationKey } from '../../../src/i18n/en'
 import type { IconName } from '../../../src/lib/domain'
 import { unregisterPush } from '../../../src/lib/push'
 import { useAuth } from '../../../src/store/auth'
+import { useNotifications } from '../../../src/store/notifications'
 import { colors, radius, spacing } from '../../../src/theme'
 
 interface MenuItem { icon: IconName; label: TranslationKey; href: Href; value?: string }
@@ -22,6 +23,7 @@ export default function ProfileScreen() {
   const { t, language } = useI18n()
   const router = useRouter()
   const { user, logout } = useAuth()
+  const { unreadCount } = useNotifications()
   const [confirmLogout, setConfirmLogout] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
   const toast = useToast()
@@ -33,7 +35,7 @@ export default function ProfileScreen() {
     { icon: 'account-edit-outline', label: 'profile.editProfile', href: '/settings/edit' },
     { icon: 'clipboard-text-outline', label: 'profile.myComplaints', href: '/complaints' },
     { icon: 'translate', label: 'profile.language', href: '/settings/language', value: languageLabel },
-    { icon: 'bell-outline', label: 'profile.notifications', href: '/notifications' },
+    { icon: 'bell-outline', label: 'profile.notifications', href: '/notifications', value: unreadCount > 0 ? String(unreadCount) : undefined },
     { icon: 'shield-lock-outline', label: 'profile.privacy', href: { pathname: '/settings/info', params: { topic: 'privacy' } } },
     { icon: 'lifebuoy', label: 'profile.help', href: { pathname: '/settings/info', params: { topic: 'help' } } },
     { icon: 'information-outline', label: 'profile.about', href: { pathname: '/settings/info', params: { topic: 'about' } } },

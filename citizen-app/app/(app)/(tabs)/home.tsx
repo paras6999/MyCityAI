@@ -14,6 +14,7 @@ import { useI18n } from '../../../src/i18n'
 import { localized } from '../../../src/lib/format'
 import { ISSUE_TYPES, errorMessage, groupOf } from '../../../src/lib/domain'
 import { useAuth } from '../../../src/store/auth'
+import { useNotifications } from '../../../src/store/notifications'
 import { colors, radius, shadow, spacing, toneColors } from '../../../src/theme'
 
 
@@ -31,6 +32,7 @@ export default function HomeScreen() {
   const router = useRouter()
   const { user } = useAuth()
   const greeting = useGreeting()
+  const { unreadCount } = useNotifications()
   const [voiceOpen, setVoiceOpen] = useState(false)
 
   const home = useQuery(() => complaintsApi.home())
@@ -65,9 +67,25 @@ export default function HomeScreen() {
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <View style={styles.header}>
-        <View style={styles.cityTag}>
-          <Icon name="map-marker" size={14} color={colors.primary} />
-          <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>{CITY_NAME}</Text>
+        <View style={styles.topRow}>
+          <View style={styles.cityTag}>
+            <Icon name="map-marker" size={14} color={colors.primary} />
+            <Text variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>{CITY_NAME}</Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={unreadCount > 0 ? `${t('home.notifications')} (${unreadCount})` : t('home.notifications')}
+            onPress={() => router.push('/notifications')}
+            hitSlop={8}
+            style={({ pressed }) => [styles.bell, pressed && { opacity: 0.7 }]}
+          >
+            <Icon name="bell-outline" size={22} color={colors.text} />
+            {unreadCount > 0 ? (
+              <View style={styles.bellBadge}>
+                <Text variant="caption" color="#FFFFFF" style={{ fontSize: 10, fontWeight: '700' }}>{Math.min(unreadCount, 99)}</Text>
+              </View>
+            ) : null}
+          </Pressable>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={t('nav.profile')} onPress={() => router.push('/profile')} style={styles.who}>
           <Avatar name={user?.name ?? null} />
@@ -158,6 +176,9 @@ function RecentList({ loading, error, items, onRetry, onReport }: { loading: boo
 
 const styles = StyleSheet.create({
   header: { gap: spacing.md },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  bell: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  bellBadge: { position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center' },
   cityTag: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.primaryLight },
   who: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexShrink: 1 },
   hero: { backgroundColor: colors.primary, borderRadius: radius.xl, padding: spacing.xl, gap: spacing.sm, ...shadow.card },

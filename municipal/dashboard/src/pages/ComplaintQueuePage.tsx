@@ -31,6 +31,7 @@ export function ComplaintQueuePage({
   wardFilter = false,
   header,
   defaultSort = 'priority',
+  openByDefault = false,
 }: {
   titleKey: string
   detailBase: string
@@ -42,6 +43,8 @@ export function ComplaintQueuePage({
   header?: ReactNode
   /** Sort used until the user picks another one in the Sort dropdown. */
   defaultSort?: NonNullable<ComplaintFilters['sort']>
+  /** Work queues start with unfinished complaints only; "All statuses" shows the rest. */
+  openByDefault?: boolean
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -49,11 +52,17 @@ export function ComplaintQueuePage({
   const { byId: wards, wards: wardList } = useWards()
   const { user } = useAuth()
   const isWardRep = user?.role === 'ward_rep'
+  const isOfficer = user?.role === 'officer'
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState(params.get('q') ?? '')
+  // status dropdown: 'open' | 'all' | a single status
+  const statusChoice = params.get('status') || (openByDefault ? 'open' : 'all')
+  const assigned = params.get('assigned')
 
   const filters: ComplaintFilters = {
-    status: (params.get('status') as Status) || undefined,
+    status: statusChoice === 'open' || statusChoice === 'all' ? undefined : (statusChoice as Status),
+    open: statusChoice === 'open' || undefined,
+    assigned: assigned === 'me' || assigned === 'unassigned' ? assigned : undefined,
     category: (params.get('category') as Category) || undefined,
     sla: (params.get('sla') as ComplaintFilters['sla']) || undefined,
     ward_id: params.get('ward_id') ? Number(params.get('ward_id')) : undefined,
@@ -116,7 +125,7 @@ export function ComplaintQueuePage({
       {header && <div className="mt-5">{header}</div>}
 
       <div className="mt-5 flex flex-wrap gap-2 rounded-xl bg-surface p-3 shadow-sm print:hidden">
-        <label className="relative min-w-56 flex-1">
+        <label className="relative min-w-48 flex-1 basis-full sm:basis-auto">
           <Search size={16} className="absolute left-2.5 top-2.5 text-faint" aria-hidden />
           <span className="sr-only">{t('queue.search')}</span>
           <input
@@ -128,17 +137,34 @@ export function ComplaintQueuePage({
         </label>
         <select
           aria-label={t('queue.status')}
-          value={filters.status ?? ''}
-          onChange={(event) => setFilter('status', event.target.value || null)}
+          value={statusChoice}
+          onChange={(event) => {
+            const value = event.target.value
+            // keep the URL clean when the choice is this page's default
+            setFilter('status', value === (openByDefault ? 'open' : 'all') ? null : value)
+          }}
           className={selectClass}
         >
-          <option value="">{t('queue.allStatuses')}</option>
+          <option value="open">{t('queue.openOnly')}</option>
+          <option value="all">{t('queue.allStatuses')}</option>
           {STATUSES.map((status) => (
             <option key={status} value={status}>
               {t(`status.${status}`)}
             </option>
           ))}
         </select>
+        {isOfficer && (
+          <select
+            aria-label={t('queue.assigned')}
+            value={filters.assigned ?? ''}
+            onChange={(event) => setFilter('assigned', event.target.value || null)}
+            className={selectClass}
+          >
+            <option value="">{t('queue.assignedAnyone')}</option>
+            <option value="me">{t('queue.assignedMe')}</option>
+            <option value="unassigned">{t('queue.assignedNobody')}</option>
+          </select>
+        )}
         <select
           aria-label={t('queue.category')}
           value={filters.category ?? ''}

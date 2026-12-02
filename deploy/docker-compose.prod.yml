@@ -33,6 +33,7 @@ services:
       DATABASE_URL: postgresql+psycopg://mycity:${POSTGRES_PASSWORD}@db:5432/mycity_municipal
       CORS_ORIGINS: https://${PUBLIC_HOST},https://app.${PUBLIC_HOST}
       MEDIA_DIR: /data/media
+      API_DOCS: ${API_DOCS:-false}   # /docs off on the public server
     volumes:
       - media:/data/media
       - model-cache:/root/.cache   # sentence-transformers model, downloaded on first use
@@ -54,6 +55,7 @@ services:
       DATABASE_URL: postgresql+psycopg://mycity:${POSTGRES_PASSWORD}@db:5432/mycity_gadhinglaj
       CORS_ORIGINS: https://gadhinglaj.${PUBLIC_HOST},https://app.gadhinglaj.${PUBLIC_HOST}
       MEDIA_DIR: /data/media
+      API_DOCS: ${API_DOCS:-false}   # /docs off on the public server
     volumes:
       - media-gdj:/data/media
       - model-cache:/root/.cache

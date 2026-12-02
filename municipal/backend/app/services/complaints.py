@@ -41,6 +41,11 @@ DUE_SOON_HOURS = 12
 SLA_STOPPED = ("resolved", "closed", "rejected", "merged", "appealed")
 # Re-routing to another department is only allowed before work starts.
 REROUTABLE = ("new", "assigned", "reopened")
+# Assignment only while work is still to be done (API.md §6.4); merged reports follow the main
+# complaint, resolved ones wait for review / the citizen, appealed ones for the review.
+ASSIGNABLE = ("new", "assigned", "in_progress", "reopened")
+# "Open" queue filter: everything not finished (API.md §6.2)
+FINISHED = ("closed", "rejected", "merged")
 
 LOW_TRUST_PENALTY = 10  # priority points for reporters with low trust (API.md §6.13)
 SortOption = Literal["priority", "created_at", "sla_due_at"]
@@ -263,7 +268,16 @@ def apply_staff_filters(
     handled: bool | None = None,
     sla: SlaFilter | None = None,
     q: str | None = None,
+    open_only: bool = False,
+    assigned: str | None = None,
+    user: User | None = None,
 ) -> Select:
+    if open_only and not status:
+        stmt = stmt.where(Complaint.status.not_in(FINISHED))
+    if assigned == "me" and user is not None:
+        stmt = stmt.where(Complaint.assigned_to_id == user.id)
+    elif assigned == "unassigned":
+        stmt = stmt.where(Complaint.assigned_to_id.is_(None))
     if review_pending:
         # Appeals, random checks and re-reported rejections waiting for the ward rep / mayor
         stmt = stmt.where(Complaint.review_pending.is_(True))
@@ -371,6 +385,12 @@ def _check_assignment_allowed(
 ) -> None:
     """Officers take unassigned work or return their own; heads / admin assign and reassign
     (a reason is required to take work away from an officer). API.md §6.4."""
+    if complaint.status not in ASSIGNABLE:
+        raise APIError(
+            409,
+            "INVALID_STATUS_TRANSITION",
+            f"A {complaint.status.replace('_', ' ')} complaint cannot be assigned",
+        )
     current = complaint.assigned_to_id
     if actor.role == "officer":
         taking = assignee_id == actor.id and current is None

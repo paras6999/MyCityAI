@@ -33,7 +33,7 @@ def check_targeting(db: Session, user: User, target: _Targeting) -> None:
     if target.city_wide and user.role not in ("mayor", "admin"):
         raise APIError(403, "FORBIDDEN", "Only the mayor's office can post city-wide")
     if user.role in ("officer", "dept_head") and target.department != user.department:
-        raise APIError(403, "FORBIDDEN", "Officers can only post for their own department")
+        raise APIError(403, "FORBIDDEN", "You can only post for your own department")
     if user.role == "ward_rep" and target.ward_ids != [user.ward_id]:
         raise APIError(403, "FORBIDDEN", "Ward representatives can only post to their own ward")
     if target.ward_ids:

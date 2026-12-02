@@ -54,7 +54,9 @@
     "departmentQueue": "Department Queue",
     "escalationInbox": "Escalation Inbox",
     "auditTrail": "Audit Trail",
-    "rtsRegister": "RTS Register"
+    "rtsRegister": "RTS Register",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
   },
   "home": {
     "title": {
@@ -180,7 +182,12 @@
     "escalationsHead": "Your department's complaints that missed their deadline or were escalated by an officer — deadline first",
     "escalationsWatch": "Escalated complaints in your ward. The administration acts on them; you can follow up with a note.",
     "escalationsWatchCity": "Complaints escalated to the commissioner / chief officer — for your information",
-    "escalationsChief": "Complaints the heads of department could not get resolved — deadline first"
+    "escalationsChief": "Complaints the heads of department could not get resolved — deadline first",
+    "openOnly": "Open (not finished)",
+    "assigned": "Assigned to",
+    "assignedAnyone": "Anyone",
+    "assignedMe": "Me",
+    "assignedNobody": "Nobody yet (to take)"
   },
   "detail": {
     "back": "Back to complaints",
@@ -415,7 +422,7 @@
     "departmentRanking": "Department ranking",
     "rankingHint": "Ranked by resolution rate; fewer SLA breaches breaks ties.",
     "heatmap": "Ward heatmap",
-    "heatmapHint": "Official 2025 ward boundaries. Colour = resolution rate, stronger fill = more pending. Click a ward to see its complaints.",
+    "heatmapHint": "Colour = resolution rate, stronger fill = more pending. Click a ward to see its complaints.",
     "wardTable": "All wards",
     "wardLabel": "{{name}}",
     "tooltip": "{{pending}} pending · {{overdue}} overdue · {{rate}} resolved",
@@ -438,7 +445,8 @@
       "pending": "Pending",
       "escalated": "Escalated"
     },
-    "escalatedWard": "Escalated in my ward (for follow-up)"
+    "escalatedWard": "Escalated in my ward (for follow-up)",
+    "heatmapOfficial": "Official 2025 ward boundaries."
   },
   "stats": {
     "title": "How is our city doing?",
@@ -545,7 +553,8 @@
   "officers": {
     "title": "Officers",
     "hint": "Open work per officer. Untick an officer on leave: the 9 am auto-assignment skips them.",
-    "available": "Available"
+    "available": "Available",
+    "onApprovedLeave": "On approved leave"
   },
   "ward": {
     "title": "Ward",

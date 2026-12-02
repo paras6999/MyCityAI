@@ -12,7 +12,7 @@ from app.core.config import get_settings
 from app.core.constants import limit
 from app.core.db import SessionLocal
 from app.services import complaints as service
-from app.services import escalation, notifications
+from app.services import escalation, notifications, push
 from app.services.realtime import hub
 
 logger = logging.getLogger(__name__)
@@ -25,6 +25,7 @@ def auto_close_job() -> int:
         db.commit()
         for complaint in closed:
             db.refresh(complaint)
+            _push_status(db, complaint)
             hub.publish(
                 "complaint.updated",
                 service.to_staff_out(complaint).model_dump(mode="json"),
@@ -54,6 +55,16 @@ def escalation_job() -> int:
     return len(escalated)
 
 
+def _push_status(db, complaint) -> None:
+    """Tell the citizen (and merged reporters) about a status change made by a job."""
+    try:
+        notification = push.build_status_push(db, complaint, complaint.status, None)
+        if notification:
+            push.deliver(notification)
+    except Exception:  # a push problem must not stop the job
+        logger.exception("Push for %s failed", complaint.code)
+
+
 IST = timezone(timedelta(hours=5, minutes=30))
 _last_auto_assign: date | None = None
 
@@ -70,14 +81,16 @@ def auto_assign_job(now: datetime | None = None) -> int:
     start = local.replace(hour=hour, minute=minute, second=0, microsecond=0)
     if _last_auto_assign == local.date() or not (start <= local < start.replace(hour=12, minute=0)):
         return 0
-    _last_auto_assign = local.date()
     with SessionLocal() as db:
         assigned = service.auto_assign_unclaimed(db)
         for complaint, officer in assigned:
             notifications.notify_auto_assigned(db, complaint, officer)
         db.commit()
+        # Marked done only after it worked: a failed run is tried again 5 minutes later.
+        _last_auto_assign = local.date()
         for complaint, _ in assigned:
             db.refresh(complaint)
+            _push_status(db, complaint)
             hub.publish(
                 "complaint.updated",
                 service.to_staff_out(complaint).model_dump(mode="json"),

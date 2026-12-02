@@ -22,7 +22,10 @@ export function WardsPage({ base = '/mayor' }: { base?: string }) {
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-bold">{t('nav.wardHeatmap')}</h1>
-        <p className="mt-1 text-sm text-muted">{t('overview.heatmapHint')}</p>
+        <p className="mt-1 text-sm text-muted">
+          {city?.wards_official && `${t('overview.heatmapOfficial')} `}
+          {t('overview.heatmapHint')}
+        </p>
       </div>
       {city && !city.wards_official && (
         <p className="rounded-lg bg-warning-bg px-4 py-2.5 text-sm text-warning">{t('city.approximate')}</p>

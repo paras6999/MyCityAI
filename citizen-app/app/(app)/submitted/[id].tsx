@@ -9,12 +9,14 @@ import { Banner, Button, Card, Icon, Text } from '../../../src/components/ui'
 import { useQuery } from '../../../src/hooks/useApi'
 import { useI18n } from '../../../src/i18n'
 import { categoryKey, errorMessage } from '../../../src/lib/domain'
-import { formatCoords } from '../../../src/lib/format'
+import { useWardNames } from '../../../src/hooks/useWardNames'
+import { placeLabel } from '../../../src/lib/format'
 import { colors, radius, spacing } from '../../../src/theme'
 
 export default function SubmittedScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const { t } = useI18n()
+  const wards = useWardNames()
   const router = useRouter()
   const { data: complaint, loading, error, reload } = useQuery(() => complaintsApi.detail(Number(id)), [id])
   const scale = useRef(new Animated.Value(0.6)).current
@@ -46,7 +48,7 @@ export default function SubmittedScreen() {
             <Card style={{ gap: spacing.lg }}>
               <Row label={t('detail.id')} value={complaint.code} strong />
               <Row label={t('detail.category')} value={t(categoryKey(complaint.category))} />
-              <Row label={t('detail.location')} value={complaint.location.address || formatCoords(complaint.location.lat, complaint.location.lng)} />
+              <Row label={t('detail.location')} value={placeLabel(complaint.location.address, complaint.location.ward_id ? wards.get(complaint.location.ward_id) : undefined, t('detail.pinnedLocation'))} />
               <View style={styles.row}>
                 <Text variant="small" color={colors.textMuted}>{t('detail.status')}</Text>
                 <StatusBadge status={complaint.status} />

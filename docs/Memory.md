@@ -67,6 +67,16 @@
 - Who builds the police system in Phase 9?
 
 ## Log
+### 2026-12-03 — Audit fixes (API.md v0.1.22)
+- Full audit of officer / head / admin / ward rep / mayor / auditor dashboards and the citizen app, then fixed what it found.
+- OTP by SMS: `services/sms.py` (MSG91 or 2Factor, `SMS_PROVIDER` / `SMS_API_KEY` / `SMS_TEMPLATE`). With a provider the code is random; with `APP_ENV=production` and no provider OTP requests are refused (503). Live servers still run in development mode until an SMS account with DLT registration exists.
+- `/docs` and `/openapi.json` can be switched off (`API_DOCS`); off on the public server (compose default).
+- Finished / rejected / appealed / merged complaints can no longer be assigned (409). Queue filters `open` and `assigned=me|unassigned`; officer and head queues open on "Open only".
+- Scheduler: the citizen gets a push after auto-assignment and auto-close; a failed auto-assignment run is retried the same day.
+- Dashboard: slide-in menu on phones; no bell for the auditor; heatmap "official wards" label only for real ward maps; "On approved leave" on the Officers card; invalid complaint ids show "not found".
+- Citizen app: appeal a rejection (first and second appeal, `components/Appeal.tsx`), `appealed` status, unknown statuses never crash a card, ward name instead of raw coordinates, phone numbers typed with 0 / +91 / spaces accepted, unread badge on Profile and a bell on Home, assignment shown once in the timeline.
+- Demo seed works for councils with fewer wards than Kolhapur (Kagal).
+
 ### 2026-12-03 — Officer leave requests (API.md §6.18, v0.1.21)
 - Officer asks for leave (dates + reason) from the "My leave" card on `/officer`; the head of department gets a bell notification (type `leave`) and approves / rejects (reason required) in "Leave requests" on `/head` (admin: on the Commissioner page, every department; departments without a head go to the admin).
 - On approved days the 9 am auto-assignment skips the officer (`services/leave.py` `on_leave`, IST dates); heads can still assign by hand. Staff list shows `on_leave_until`; the assign dropdown and Officers card show "On leave until …". The officer can withdraw a pending request or cancel leave that has not ended (heads are told).

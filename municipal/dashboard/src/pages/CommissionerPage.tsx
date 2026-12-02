@@ -39,7 +39,7 @@ function Loading() {
  */
 export function CommissionerPage() {
   const { t } = useTranslation()
-  const { name: cityName } = useCity()
+  const { name: cityName, city } = useCity()
   const navigate = useNavigate()
   const { byId: wardsById } = useWards()
   // When the page was opened: the "report generated" time and the current month for the trend.
@@ -195,7 +195,8 @@ export function CommissionerPage() {
       </Section>
 
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr] print:block print:space-y-4">
-        <Section title={t('overview.heatmap')} subtitle={t('overview.heatmapHint')}>
+        <Section title={t('overview.heatmap')} subtitle={`${city?.wards_official ? `${t('overview.heatmapOfficial')} ` : ''}${t('overview.heatmapHint')}`}
+        >
           {wards.data ? (
             <Suspense fallback={<Loading />}>
               <WardHeatmap

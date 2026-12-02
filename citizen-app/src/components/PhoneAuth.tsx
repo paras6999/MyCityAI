@@ -12,7 +12,19 @@ import { Logo } from './Logo'
 import { Screen } from './Screen'
 
 const PHONE_PATTERN = /^\+[1-9]\d{9,14}$/ // same rule as the backend (schemas/auth.py)
-export const normalizePhone = (raw: string) => raw.replace(/[\s\-()]/g, '')
+/**
+ * Indian mobile numbers however they are typed or autofilled next to the prefilled "+91 ":
+ * "98765 43210", "098765-43210", "+91 +91 9876543210" → "+919876543210". Anything else is sent
+ * as typed (without spaces) and checked by PHONE_PATTERN.
+ */
+export function normalizePhone(raw: string): string {
+  let digits = raw.replace(/\D/g, '')
+  while (digits.length > 10 && (digits.startsWith('91') || digits.startsWith('0'))) {
+    digits = digits.startsWith('0') ? digits.slice(1) : digits.slice(2)
+  }
+  if (/^[6-9]\d{9}$/.test(digits)) return `+91${digits}`
+  return raw.replace(/[\s\-()]/g, '')
+}
 
 /** Login and Create account share one form: the backend signs citizens in by phone + one-time code. */
 export function PhoneAuth({ mode }: { mode: 'login' | 'register' }) {

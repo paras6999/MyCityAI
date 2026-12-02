@@ -11,7 +11,7 @@ const TONE = { emergency: 'danger', important: 'warning', general: 'success' } a
 export function AnnouncementCard({ item }: { item: Announcement }) {
   const { t, language } = useI18n()
   const tone = TONE[item.priority] ?? 'success'
-  const { fg, bg } = toneColors[tone]
+  const { fg, bg } = toneColors[tone] ?? toneColors.info
   return (
     <View
       accessibilityRole="alert"

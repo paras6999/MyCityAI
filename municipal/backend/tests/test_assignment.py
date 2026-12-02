@@ -221,3 +221,96 @@ def test_auto_assignment_gives_everyone_an_equal_share(client, db):
     ((complaint, officer),) = service.auto_assign_unclaimed(db)
     assert complaint.id == made[3]
     assert officer.username == "officer.roads.3"  # fewest received this month, not fewest open
+
+
+def test_finished_or_merged_complaints_cannot_be_assigned(client, db):
+    citizen = citizen_token(client)
+    main = submit(client, citizen, category="pothole")
+    dup = submit(client, citizen_token(client, "+919800000077"), category="pothole")
+    assert dup["status"] == "merged"
+    head = staff_token(client, "head.roads")
+    officer = uid(db, "officer.roads")
+    res = patch(client, dup["id"], head, assigned_to_id=officer)
+    assert res.status_code == 409 and res.json()["error"]["code"] == "INVALID_STATUS_TRANSITION"
+    assert (
+        patch(
+            client, dup["id"], staff_token(client, "officer.roads"), assigned_to_id=officer
+        ).status_code
+        == 409
+    )
+    # a rejected complaint is not handed out either (an accepted appeal reopens it first)
+    patch(client, main["id"], head, status="rejected", note="Not a civic issue")
+    assert patch(client, main["id"], head, assigned_to_id=officer).status_code == 409
+
+
+def test_queue_filters_open_and_assigned(client, db):
+    citizen = citizen_token(client)
+    spots = [("16.6967", "74.2275"), ("16.6985", "74.2275"), ("16.6967", "74.2293")]
+    made = [submit(client, citizen, category="pothole", lat=a, lng=b)["id"] for a, b in spots]
+    me = staff_token(client, "officer.roads")
+    head = staff_token(client, "head.roads")
+    patch(client, made[0], me, assigned_to_id=uid(db, "officer.roads"))
+    patch(client, made[1], head, status="rejected", note="Duplicate of a private road")
+
+    def ids(token, **params):
+        res = client.get("/api/v1/staff/complaints", params=params, headers=auth_header(token))
+        return {c["id"] for c in res.json()["items"]} & set(made)
+
+    assert ids(me) == set(made)
+    assert ids(me, open="true") == {made[0], made[2]}
+    assert ids(me, assigned="me") == {made[0]}
+    assert ids(me, open="true", assigned="unassigned") == {made[2]}
+    assert ids(me, open="true", status="rejected") == {made[1]}  # an explicit status wins
+
+
+def test_jobs_push_the_citizen(client, db, monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        scheduler.push, "build_status_push", lambda db, c, status, note: (c.code, status)
+    )
+    monkeypatch.setattr(scheduler.push, "deliver", sent.append)
+    monkeypatch.setattr(scheduler, "SessionLocal", lambda: _Same(db))
+    complaint = submit(client, citizen_token(client), category="pothole")
+    db.query(Complaint).update({"created_at": datetime.now(UTC) - timedelta(hours=10)})
+    db.commit()
+    monkeypatch.setattr(scheduler, "_last_auto_assign", None)
+    assert scheduler.auto_assign_job(datetime(2026, 12, 3, 9, 5, tzinfo=scheduler.IST)) == 1
+    assert sent == [(complaint["code"], "assigned")]
+
+    row = db.get(Complaint, complaint["id"])
+    row.status, row.resolved_at = "resolved", datetime.now(UTC) - timedelta(days=5)
+    db.commit()
+    assert scheduler.auto_close_job() == 1
+    assert sent[-1] == (complaint["code"], "closed")
+
+
+def test_failed_auto_assignment_is_retried(monkeypatch):
+    monkeypatch.setattr(scheduler, "_last_auto_assign", None)
+    monkeypatch.setattr(scheduler, "SessionLocal", lambda: _NoDb())
+    calls = []
+
+    def flaky(db):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("database restarting")
+        return []
+
+    monkeypatch.setattr(scheduler.service, "auto_assign_unclaimed", flaky)
+    at = datetime(2026, 12, 3, 9, 1, tzinfo=scheduler.IST)
+    with pytest.raises(RuntimeError):
+        scheduler.auto_assign_job(at)
+    scheduler.auto_assign_job(at + timedelta(minutes=5))
+    assert calls == [1, 1]
+
+
+class _Same:
+    """The test session, as a context manager that does not close it."""
+
+    def __init__(self, db):
+        self.db = db
+
+    def __enter__(self):
+        return self.db
+
+    def __exit__(self, *args):
+        return False

@@ -35,8 +35,9 @@ export function formatCoords(lat: number, lng: number): string {
   return `${lat.toFixed(5)}, ${lng.toFixed(5)}`
 }
 
-export function shortLocation(address: string | null, lat: number, lng: number): string {
-  return address?.trim() || formatCoords(lat, lng)
+/** Address if there is one, else the ward name, else `fallback` ("Pinned on the map"): never raw coordinates. */
+export function placeLabel(address: string | null, wardName: string | undefined, fallback: string): string {
+  return address?.trim() || wardName || fallback
 }
 
 /** Announcement text in the citizen's language; falls back to English (always present, docs/API.md §3.9). */

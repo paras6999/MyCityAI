@@ -52,4 +52,7 @@ export const complaintsApi = {
   /** Confirm the fix (closes the complaint) or reopen it; reopen needs a comment (docs/API.md §5.4). */
   feedback: (id: number, body: { action: 'confirm' | 'reopen'; rating?: number; comment?: string }) =>
     post<Complaint>(`/citizen/complaints/${id}/feedback`, body),
+
+  /** Appeal a rejection (5–500 chars); a second appeal uses the same call (docs/API.md §5.7). */
+  appeal: (id: number, reason: string) => post<Complaint>(`/citizen/complaints/${id}/appeal`, { reason }),
 }

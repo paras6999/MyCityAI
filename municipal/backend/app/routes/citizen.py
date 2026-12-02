@@ -286,7 +286,8 @@ def home(db: DB, user: Citizen) -> dict:
 
 @router.post("/complaints/{complaint_id}/appeal", response_model=CitizenComplaintOut)
 def appeal_rejection(complaint_id: int, body: AppealIn, db: DB, user: Citizen):
-    """Challenge a rejection (API.md §5.7). The ward rep decides, not the officer who rejected."""
+    """Challenge a rejection (API.md §5.7): the head of department decides (a second appeal: the
+    Chief Officer), never the officer who rejected it."""
     complaint = service.get_for_citizen(db, complaint_id, user)
     fairness.appeal(db, complaint, user, body.reason.strip())
     db.commit()
