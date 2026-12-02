@@ -46,6 +46,27 @@ export interface User {
   available?: boolean | null
   /** Staff list only, officers: complaints still open with them */
   open_complaints?: number | null
+  /** Staff list only, officers: last day of the approved leave covering today (API.md §6.18) */
+  on_leave_until?: string | null
+}
+
+/** API.md §6.18 — officer leave, approved by the head of department */
+export type LeaveStatus = 'pending' | 'approved' | 'rejected' | 'cancelled'
+
+export interface LeaveRequest {
+  id: number
+  officer: { id: number; name: string | null }
+  department: Department | null
+  /** YYYY-MM-DD, inclusive */
+  start_date: string
+  end_date: string
+  days: number
+  reason: string
+  status: LeaveStatus
+  decided_by: { id: number; name: string | null } | null
+  decided_at: string | null
+  decision_note: string | null
+  created_at: string
 }
 
 /** API.md §3.2 */
@@ -492,7 +513,7 @@ export interface AiSuggestion {
 /** API.md §6.12 — dashboard bell */
 export interface StaffNotification {
   id: number
-  type: 'reminder' | 'escalation' | 'appeal' | 'review' | 'assignment' | 'rework'
+  type: 'reminder' | 'escalation' | 'appeal' | 'review' | 'assignment' | 'rework' | 'leave'
   complaint_id: number | null
   title: string
   body: string | null

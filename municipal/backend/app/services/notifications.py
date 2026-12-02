@@ -44,7 +44,7 @@ def _add(
     db: Session,
     users: list[User],
     kind: str,
-    complaint: Complaint,
+    complaint: Complaint | None,
     title: str,
     body: str | None,
     skip: User | None = None,
@@ -58,7 +58,7 @@ def _add(
             StaffNotification(
                 user_id=user.id,
                 type=kind,
-                complaint_id=complaint.id,
+                complaint_id=complaint.id if complaint is not None else None,
                 title=title,
                 body=body,
                 created_at=_now(),
@@ -167,6 +167,11 @@ def notify_rework(db: Session, complaint: Complaint, actor: User, note: str) -> 
         db, targets, "rework", complaint, f"Sent back for rework: {_label(complaint)}",
         f"{who}: {note}", skip=actor,
     )  # fmt: skip
+
+
+def notify_leave(db: Session, users: list[User], title: str, body: str | None) -> int:
+    """Leave requests (API.md §6.18): not tied to a complaint."""
+    return _add(db, users, "leave", None, title, body)
 
 
 # --- reading -------------------------------------------------------------------------

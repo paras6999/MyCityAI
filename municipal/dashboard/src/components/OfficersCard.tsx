@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { listOfficers, setOfficerAvailable } from '../api/complaints'
 import { useAuth } from '../auth/useAuth'
+import { formatDay } from '../lib/format'
 
 /**
  * Head of department: the department's officers, how much open work each has, and who is on leave.
@@ -44,6 +45,11 @@ export function OfficersCard() {
               <div className="truncate text-sm font-medium">{officer.name}</div>
               <div className="text-xs text-muted">
                 {t('actions.openCount', { count: officer.open_complaints ?? 0 })}
+                {officer.on_leave_until && (
+                  <span className="ml-1.5 rounded-full bg-info-bg px-1.5 py-0.5 text-[11px] text-info">
+                    {t('leave.onLeaveUntil', { date: formatDay(officer.on_leave_until) })}
+                  </span>
+                )}
               </div>
             </div>
             <label className="flex shrink-0 items-center gap-1.5 text-xs">

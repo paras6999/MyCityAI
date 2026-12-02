@@ -12,6 +12,7 @@ import { DepartmentTable } from '../components/summary/DepartmentTable'
 import { KpiCards } from '../components/summary/KpiCards'
 import { MonthlyChart } from '../components/summary/MonthlyChart'
 import { Section } from '../components/summary/Section'
+import { LeaveRequestsCard } from '../components/LeaveRequestsCard'
 import { useCity } from '../hooks/useCity'
 import { useWards } from '../hooks/useWards'
 import { formatDateTime, formatPercent, wardLabel } from '../lib/format'
@@ -75,6 +76,10 @@ export function CommissionerPage() {
           </p>
         </div>
         <ExportButtons prefix="city_complaints" />
+      </div>
+
+      <div className="print:hidden">
+        <LeaveRequestsCard />
       </div>
 
       {kpis.isError ? (

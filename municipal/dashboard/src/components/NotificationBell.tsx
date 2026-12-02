@@ -3,6 +3,7 @@ import {
   ArrowUpCircle,
   Bell,
   BellRing,
+  CalendarOff,
   CheckCheck,
   type LucideIcon,
   Scale,
@@ -25,6 +26,7 @@ const KIND: Record<StaffNotification['type'], { icon: LucideIcon; tone: string }
   review: { icon: ShieldQuestion, tone: 'bg-info-bg text-info' },
   assignment: { icon: UserCheck, tone: 'bg-primary-light text-primary' },
   rework: { icon: Undo2, tone: 'bg-danger-bg text-danger' },
+  leave: { icon: CalendarOff, tone: 'bg-info-bg text-info' },
 }
 
 const DETAIL_BASE: Partial<Record<StaffRole, string>> = {
@@ -78,6 +80,7 @@ export function NotificationBell({ role }: { role: StaffRole }) {
     if (!item.read_at) readOne.mutate(item.id)
     setOpen(false)
     if (base && item.complaint_id) navigate(`${base}/${item.complaint_id}`)
+    else if (base && item.type === 'leave') navigate(base.replace(/\/complaints$/, ''))
   }
 
   return (

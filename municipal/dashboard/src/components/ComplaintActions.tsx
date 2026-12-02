@@ -26,6 +26,7 @@ import {
 } from '../api/complaints'
 import type { Complaint, ComplaintUpdate, Role, Status } from '../api/types'
 import { STATUS_TRANSITIONS } from '../lib/constants'
+import { formatDay } from '../lib/format'
 import { currentPosition } from '../lib/geolocation'
 import { useToast } from './toast/toastContext'
 
@@ -278,6 +279,8 @@ export function ComplaintActions({
                   {officer.name}
                   {officer.available === false
                     ? ` — ${t('actions.onLeave')}`
+                    : officer.on_leave_until
+                      ? ` — ${t('leave.onLeaveUntil', { date: formatDay(officer.on_leave_until) })}`
                     : ` — ${t('actions.openCount', { count: officer.open_complaints ?? 0 })}`}
                 </option>
               ))}

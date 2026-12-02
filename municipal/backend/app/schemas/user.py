@@ -1,3 +1,5 @@
+from datetime import date
+
 from pydantic import BaseModel, ConfigDict
 
 from app.schemas.common import AwareDatetime, Department, Language, Role
@@ -21,6 +23,8 @@ class UserOut(BaseModel):
     # Staff list (API.md §6.7), officers only: on leave = false; complaints they still have open
     available: bool | None = None
     open_complaints: int | None = None
+    # last day of the approved leave covering today (API.md §6.18), else null
+    on_leave_until: date | None = None
 
 
 class AvailabilityIn(BaseModel):

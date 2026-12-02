@@ -3,7 +3,7 @@
 > **This file is the agreement between the Citizen App, the Municipal Dashboard and the backends.**
 > If code and this file disagree, this file wins. Change it only through a Pull Request approved by both owners (see [Rules.md](Rules.md#3-api-contract-rules)).
 
-**Version:** 0.1.20 (draft) · **Last updated:** 2026-12-02
+**Version:** 0.1.21 (draft) · **Last updated:** 2026-12-03
 
 ---
 
@@ -167,7 +167,7 @@ Invalid transitions return `409 INVALID_STATUS_TRANSITION`.
 }
 ```
 `department` only for `officer` and `dept_head`; `ward_id` for `citizen` (home ward) and `ward_rep`.
-Staff list only (§6.7), for officers: `"available": true` (`false` = on leave, skipped by auto-assignment) and `"open_complaints": 3` (assigned to them and not finished: `assigned`, `in_progress`, `reopened`).
+Staff list only (§6.7), for officers: `"available": true` (`false` = on leave, skipped by auto-assignment) and `"open_complaints": 3` (assigned to them and not finished: `assigned`, `in_progress`, `reopened`), and `"on_leave_until": "2026-12-05"` (last day of the approved leave covering today, §6.18; `null` when working).
 
 ### 3.2 `Ward`
 The 20 official KMC 2025 wards (prabhags). Each elects 4 corporators (ward 20: 5) = 81 seats.
@@ -530,7 +530,7 @@ Rules:
   - `officer` changes `status` only on complaints assigned to them (`403` otherwise); `rejected` stays allowed on unassigned complaints of their department.
   - `dept_head` (own department) and `admin` assign and **reassign**; reassigning a complaint that already has an officer, or unassigning it, requires `note` (reason, `400` otherwise).
 - Setting `assigned_to_id` on a `new`/`reopened` complaint also moves it to `assigned`. The assignee must be an active officer of the complaint's department (else `400`).
-- **Auto-assignment** (scheduler, daily at `AUTO_ASSIGN_AT`, default 09:00 IST): every `new`, unassigned complaint created at least 60 min earlier goes to the department's **available** officer who **received the fewest complaints in the last 30 days**, finished or not (ties: lowest id) — an equal share for everyone; an officer with a long pending list is not skipped, the head of department reassigns their work. Timeline: `assigned` event without actor, note "Auto-assigned: no officer took it". The officer and the head get a staff notification (§6.12, type `assignment`).
+- **Auto-assignment** (scheduler, daily at `AUTO_ASSIGN_AT`, default 09:00 IST): every `new`, unassigned complaint created at least 60 min earlier goes to the department's **available** officer (not marked `available: false`, not on approved leave today, §6.18) who **received the fewest complaints in the last 30 days**, finished or not (ties: lowest id) — an equal share for everyone; an officer with a long pending list is not skipped, the head of department reassigns their work. Timeline: `assigned` event without actor, note "Auto-assigned: no officer took it". The officer and the head get a staff notification (§6.12, type `assignment`).
 - `status` must follow §2.4 transitions, else `409 INVALID_STATUS_TRANSITION`.
 - `resolved` is only reachable through the proof upload (§6.5); `closed`, `reopened` and `merged` are set by the citizen / system, never by staff → `409`.
 - `rejected` requires `note` (`400` otherwise). A `note` without a status change is stored as a comment.
@@ -667,7 +667,7 @@ Saved per staff member, so reminders and escalations are not lost when the perso
 ```json
 { "id": 12, "type": "reminder", "complaint_id": 871, "title": "Reminder: Streetlight KMC-2026-00871", "body": "Ward 16 Representative: please fix tonight", "read_at": null, "created_at": "2026-10-16T00:31:16+05:30" }
 ```
-`type`: `reminder` · `escalation`. Opening a complaint (`GET /staff/complaints/{id}`) marks its notifications read. Dashboards refresh the bell on WS `complaint.reminder` / `complaint.escalated`.
+`type`: `reminder` · `escalation` · `appeal` · `review` · `assignment` · `rework` · `leave` (`complaint_id` is `null` for `leave`). Opening a complaint (`GET /staff/complaints/{id}`) marks its notifications read. Dashboards refresh the bell on WS `complaint.reminder` / `complaint.escalated`.
 
 **Complaint field `last_reminded_at`** (staff view, §3.4): set by `/remind`, cleared when the department acts — status or assignment change (`PATCH`), proof upload, or a comment by an officer / dept_head / admin (not by a ward rep or the mayor). Dashboards show a "Reminded" badge while it is set.
 
@@ -760,6 +760,27 @@ Every complaint **received** in the month (Indian calendar), merged reports excl
                "escalation_level": 0, "reports": 3, "appeal_level": 0, "appeal_decision": null } ] }
 ```
 `due_at` = received + the notified limit (`sla_hours`), before any escalation extension. Disposed = resolved/closed (`resolved_at`) or rejected (`rejected_at`); pending rows are judged against now. `400` for a bad month.
+
+### 6.18 Officer leave (head of department approves)
+The officer asks for leave; the head of their department approves or rejects it. While an approved leave covers today (IST), the daily auto-assignment (§6.4) gives the officer no complaints. Heads can still assign by hand, and `PATCH /staff/users/{id}` (§6.7) still marks someone unavailable without a request.
+
+| Method | Path | Roles | Result |
+|---|---|---|---|
+| `POST` | `/staff/leave` `{ "start_date": "2026-12-10", "end_date": "2026-12-12", "reason": "Family function" }` | officer | `201` `LeaveRequest` (`pending`) |
+| `GET` | `/staff/leave?status=pending` | officer (own), dept_head (own department), admin (all) | `{ "items": [LeaveRequest] }`, latest start first, max 100 |
+| `POST` | `/staff/leave/{id}/decide` `{ "decision": "approve" \| "reject", "note": "…" }` | dept_head (own department), admin | `LeaveRequest`; `note` required to reject |
+| `POST` | `/staff/leave/{id}/cancel` | the officer who asked | `LeaveRequest` (`cancelled`) |
+
+```json
+{ "id": 4, "officer": { "id": 31, "name": "Roads Officer 2" }, "department": "roads", "start_date": "2026-12-10", "end_date": "2026-12-12",
+  "days": 3, "reason": "Family function", "status": "approved", "decided_by": { "id": 12, "name": "Head, Roads" },
+  "decided_at": "…", "decision_note": null, "created_at": "…" }
+```
+`status`: `pending` · `approved` · `rejected` · `cancelled`. Dates are inclusive, IST.
+- **Request:** start today or later, at most 180 days ahead, at most 60 days long; `400 BAD_DATES` otherwise. `409 LEAVE_OVERLAP` if it overlaps the officer's pending or approved leave.
+- **Decide:** pending only (`409 LEAVE_NOT_PENDING`); `403` for a head of another department; `400 NOTE_REQUIRED` to reject without a note.
+- **Cancel:** pending or approved leave that has not ended (`409 LEAVE_NOT_CANCELLABLE`).
+- **Notifications** (§6.12, type `leave`): a request → the department's head(s) (the admin when the department has none); a decision → the officer; cancelling approved leave → the head(s).
 
 ### 6.15 Audit trail (audit, RTS accountability, CERT-In logs)
 Backend files: `routes/audit.py`, `services/audit.py`, `core/audit_middleware.py` · Roles: `admin`, `auditor`.
@@ -1007,6 +1028,7 @@ Alert model (text only — there is no image field):
 |---|---|---|---|
 | 0.1.0 | 2026-10-02 | First draft | — |
 | 0.1.1 | 2026-10-02 | Added `GET /wards` (§4.4), OTP/login error codes, `type` in JWT payload | Paras · *Friend: pending* |
+| 0.1.21 | 2026-12-03 | Officer leave requests approved by the head of department (§6.18); auto-assignment skips officers on approved leave; staff list `on_leave_until` (§3.1); staff notification type `leave` | Paras · *Friend: not affected (dashboard + backend only)* |
 | 0.1.20 | 2026-12-02 | Assignment follows the hierarchy: officers take / return, heads and admin assign / reassign with a reason (§6.4); proof only by the assigned officer (§6.5); proof review `accept` / `send_back` (§6.5a, `proof.review`); officer availability and open counts (§3.1, §6.7, `PATCH /staff/users/{id}`); daily auto-assignment at 09:00; staff notification types `assignment`, `rework` | Paras · *Friend: not affected (dashboard + backend only)* |
 | 0.1.19 | 2026-11-20 | §12 Police system API in detail (Phase 9 built) | Paras · *police only, no app change* |
 | 0.1.18 | 2026-11-19 | `DELETE /auth/me` (citizen closes account); app shows a privacy notice before sign-in | Paras · *Friend: pending (app changes made on Paras's request: login notice, Close my account in Profile)* |

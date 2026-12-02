@@ -67,6 +67,11 @@
 - Who builds the police system in Phase 9?
 
 ## Log
+### 2026-12-03 — Officer leave requests (API.md §6.18, v0.1.21)
+- Officer asks for leave (dates + reason) from the "My leave" card on `/officer`; the head of department gets a bell notification (type `leave`) and approves / rejects (reason required) in "Leave requests" on `/head` (admin: on the Commissioner page, every department; departments without a head go to the admin).
+- On approved days the 9 am auto-assignment skips the officer (`services/leave.py` `on_leave`, IST dates); heads can still assign by hand. Staff list shows `on_leave_until`; the assign dropdown and Officers card show "On leave until …". The officer can withdraw a pending request or cancel leave that has not ended (heads are told).
+- Limits: start today or later, ≤ 180 days ahead, ≤ 60 days per request, no overlap. Table `leave_requests` (migration 0019).
+- Fixed: the bell's response schema did not allow `assignment` / `rework`, so the officer bell would have failed after an auto-assignment.
 ### 2026-11-22 — Demo fixes after phone testing (live server)
 - **Photos outside Kagal:** the server refused every report from Kolhapur (`OUTSIDE_CITY_LIMITS`, shown in the app as "AI analysis unavailable"). New setting `DEMO_ANY_LOCATION` (default false): files an outside report under the nearest ward, flagged `near_border`. On for the examiner demo on the VM — set it back to `false` for real use in Kagal.
 - **"Cannot reach the server" on photo uploads:** the citizen app gave up after 30 s and sent full-size photos; the officer dashboard gave up after 15 s. Now: app camera quality 0.4 + 2-minute timeout for uploads; dashboard shrinks proof photos in the browser (≤ 1600 px, `lib/shrinkImage.ts`) + 2-minute timeout. New APK built (EAS build 92027ddb).

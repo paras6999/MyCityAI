@@ -19,6 +19,30 @@ export function formatDateTime(iso: string): string {
   return format.format(new Date(iso))
 }
 
+const dateFormats = new Map<string, Intl.DateTimeFormat>()
+
+/** "2026-12-10" (a calendar day, no time) → "10 Dec 2026" */
+export function formatDay(day: string): string {
+  const locale = dateLocale()
+  let format = dateFormats.get(locale)
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' })
+    dateFormats.set(locale, format)
+  }
+  const [year, month, date] = day.split('-').map(Number)
+  return format.format(new Date(year, month - 1, date))
+}
+
+/** "10 Dec 2026" or "10 Dec 2026 – 12 Dec 2026" */
+export function formatDayRange(start: string, end: string): string {
+  return start === end ? formatDay(start) : `${formatDay(start)} – ${formatDay(end)}`
+}
+
+/** Today's date in India as YYYY-MM-DD */
+export function todayIst(): string {
+  return new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)
+}
+
 /** Hours left until the SLA deadline (negative when overdue). */
 export function hoursUntil(iso: string, now: number = Date.now()): number {
   return (new Date(iso).getTime() - now) / 3_600_000

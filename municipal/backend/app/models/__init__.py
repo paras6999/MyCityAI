@@ -5,6 +5,7 @@ from app.models.base import Base
 from app.models.bridge import BridgeEvent, BridgeStats, InsightRecommendation
 from app.models.complaint import Complaint, TimelineEvent
 from app.models.device_token import DeviceToken
+from app.models.leave import LeaveRequest
 from app.models.notification import StaffNotification
 from app.models.otp import OtpCode
 from app.models.user import User
@@ -21,6 +22,7 @@ __all__ = [
     "Complaint",
     "DeviceToken",
     "InsightRecommendation",
+    "LeaveRequest",
     "OtpCode",
     "Sensor",
     "SensorReading",

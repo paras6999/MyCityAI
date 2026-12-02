@@ -11,7 +11,7 @@ class StaffNotificationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    type: Literal["reminder", "escalation", "appeal", "review"]
+    type: Literal["reminder", "escalation", "appeal", "review", "assignment", "rework", "leave"]
     complaint_id: int | None
     title: str
     body: str | None

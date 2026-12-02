@@ -31,7 +31,7 @@ from app.schemas.complaint import (
     RoadRef,
     WardCheckOut,
 )
-from app.services import geo, roads
+from app.services import geo, leave, roads
 from app.services.media import media_url
 
 # Used only when a complaint is created without AI triage (e.g. demo seed data).
@@ -633,7 +633,8 @@ def auto_assign_unclaimed(db: Session, min_age_minutes: int = 60) -> list[tuple[
     """Daily job: `new` complaints nobody took go to the available officer of the department
     who received the FEWEST complaints in the last 30 days, finished or not (ties: lowest id).
     Equal share: a fast officer does not get more work for clearing theirs; a slow officer's
-    pending list is the head of department's to rebalance by reassigning. Caller commits.
+    pending list is the head of department's to rebalance by reassigning. Officers marked
+    unavailable or on approved leave today are skipped. Caller commits.
     API.md §6.4."""
     cutoff = _now() - timedelta(minutes=min_age_minutes)
     waiting = list(
@@ -655,6 +656,7 @@ def auto_assign_unclaimed(db: Session, min_age_minutes: int = 60) -> list[tuple[
             .group_by(Complaint.assigned_to_id)
         ).all()
     )
+    away = set(leave.on_leave(db))  # approved leave covering today (API.md §6.18)
     done: list[tuple[Complaint, User]] = []
     officers_by_dept: dict[str, list[User]] = {}
     for complaint in waiting:
@@ -671,7 +673,7 @@ def auto_assign_unclaimed(db: Session, min_age_minutes: int = 60) -> list[tuple[
                     .order_by(User.id)
                 )
             )
-        officers = officers_by_dept[complaint.department]
+        officers = [o for o in officers_by_dept[complaint.department] if o.id not in away]
         if not officers:
             continue  # nobody available: the head of department decides
         officer = min(officers, key=lambda o: (share.get(o.id, 0), o.id))

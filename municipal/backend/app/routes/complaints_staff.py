@@ -36,7 +36,7 @@ from app.schemas.complaint import (
 )
 from app.schemas.user import AvailabilityIn, UserOut
 from app.services import complaints as service
-from app.services import escalation, fairness, live_photo, notifications, push, roads
+from app.services import escalation, fairness, leave, live_photo, notifications, push, roads
 from app.services.media import media_root, mime_for, read_image, save_complaint_photo
 from app.services.realtime import hub
 
@@ -470,12 +470,14 @@ def list_staff(
             .group_by(Complaint.assigned_to_id)
         ).all()
     )
+    away = leave.on_leave(db)
     items = []
     for u in users:
         out = UserOut.model_validate(u)
         if u.role == "officer":
             out.available = u.available
             out.open_complaints = load.get(u.id, 0)
+            out.on_leave_until = away.get(u.id)
         else:
             out.available = None
         items.append(out)

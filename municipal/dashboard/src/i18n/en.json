@@ -776,5 +776,34 @@
       "delay": "Delay",
       "appeal": "Appeal"
     }
+  },
+  "leave": {
+    "myTitle": "My leave",
+    "myHint": "Ask your head of department for leave. On approved days you get no automatic complaints.",
+    "request": "Request leave",
+    "from": "From",
+    "to": "To",
+    "reason": "Reason",
+    "reasonPlaceholder": "e.g. Family function",
+    "send": "Send to head",
+    "sent": "Leave request sent to your head of department",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "withdraw": "Withdraw",
+    "cancelLeave": "Cancel leave",
+    "requestsTitle": "Leave requests",
+    "requestsHint": "Approved officers get no automatic complaints on those days. You can still assign by hand.",
+    "upcoming": "Approved leave",
+    "onLeaveToday": "On leave today",
+    "onLeaveUntil": "On leave until {{date}}",
+    "approve": "Approve",
+    "reject": "Reject",
+    "rejectReason": "Reason for rejecting (the officer sees it)",
+    "status": {
+      "pending": "Waiting",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "cancelled": "Cancelled"
+    }
   }
 }
