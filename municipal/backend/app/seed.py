@@ -4,6 +4,8 @@ Run from municipal/backend:
     python -m app.seed          # official wards + staff accounts (81 ward reps)
     python -m app.seed --demo   # also a demo citizen and sample complaints
     python -m app.seed --history   # ~8 months of closed complaints for the charts / stats
+    python -m app.seed --demo-photos   # recent demo reports with photos (also on a server that
+                                       # already has data) + photos for older open demo reports
     python -m app.seed --reset-demo   # wipe complaints/announcements, then --demo --history again
     python -m app.seed --reset-staff-passwords   # every staff login gets SEED_STAFF_PASSWORD
                                                  # (after copying a database to a new server)
@@ -16,6 +18,7 @@ import random
 import re
 import sys
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
@@ -36,7 +39,8 @@ from app.models import (
 )
 from app.schemas.complaint import ComplaintUpdate
 from app.services import geo
-from app.services.complaints import create_complaint, update_complaint
+from app.services.complaints import create_complaint, rescore, update_complaint
+from app.services.media import save_complaint_photo
 
 # Wards: the 20 official KMC 2025 prabhags (app/data/kolhapur_wards.geojson, services/geo.py).
 # Each has 4 corporators (ward 20: 5) -> ward rep accounts wardrep.<n> (seat 1) and
@@ -116,6 +120,110 @@ DEMO_COMPLAINTS = [
 ]
 
 
+# Real photos from the civic-v1 training data (open licences, see data/demo_photos/SOURCES.md),
+# named <category>-<n>.jpg. Categories without a file (no_water_supply, streetlight, ...) get none.
+DEMO_PHOTO_DIR = Path(__file__).parent / "data" / "demo_photos"
+
+# Recent reports for --demo-photos: (category, ward number, hours ago, status, description).
+RECENT_DEMO = [
+    ("pothole", 1, 2, "new", "Deep pothole full of rain water near the bus stand"),
+    ("fallen_tree", 2, 4, "new", "Tree fell across the road after last night's wind"),
+    ("drainage_overflow", 3, 7, "assigned", "Drain chamber overflowing onto the main road"),
+    ("pipeline_burst", 4, 11, "in_progress", "Water pipeline cracked, water wasting since morning"),
+    ("garbage", 5, 15, "new", "Garbage bags piled on the footpath, not picked up for days"),
+    ("road_damage", 6, 20, "assigned", "Road surface broken and uneven, bikes skidding"),
+    ("illegal_dumping", 7, 24, "new", "Building debris dumped on the open plot by the road"),
+    ("water_leakage", 8, 29, "in_progress", "Pipe joint leaking, water spraying on the road"),
+    ("waterlogging", 9, 33, "new", "Road under water after rain, chamber overflowing"),
+    ("other", 10, 38, "new", "Open manhole without a lid on the footpath"),
+    ("pothole", 11, 44, "new", "Potholes near the school gate, vehicles swerving"),
+]
+
+
+def demo_photo(category: str, n: int = 0) -> Path | None:
+    files = sorted(DEMO_PHOTO_DIR.glob(f"{category}-*.jpg"))
+    return files[n % len(files)] if files else None
+
+
+def attach_demo_photo(complaint: Complaint, n: int = 0) -> bool:
+    """Store a sample photo for the complaint's category as its photo. Caller commits."""
+    path = demo_photo(complaint.category, n)
+    if path is None:
+        return False
+    complaint.photo_path = save_complaint_photo(complaint.id, "photo", path.read_bytes(), "jpg")
+    return True
+
+
+def _demo_citizen(db: Session) -> User:
+    citizen = db.scalar(select(User).where(User.phone == DEMO_CITIZEN_PHONE))
+    if citizen is None:
+        citizen = User(phone=DEMO_CITIZEN_PHONE, name="Demo Citizen", role="citizen", language="en")
+        db.add(citizen)
+        db.flush()
+    return citizen
+
+
+def _demo_progress(db: Session, complaint: Complaint, status: str, officers: dict) -> None:
+    officer = officers.get(complaint.department)
+    if status in ("assigned", "in_progress") and officer:
+        update_complaint(db, complaint, officer, ComplaintUpdate(assigned_to_id=officer.id))
+    if status == "in_progress" and officer:
+        update_complaint(
+            db, complaint, officer, ComplaintUpdate(status="in_progress", note="Team on site")
+        )
+
+
+def seed_demo_photos(db: Session) -> tuple[int, int]:
+    """(new recent reports, older reports given a photo). Recent reports are added once per two
+    days; older open demo reports without a photo get one for their category."""
+    citizen = _demo_citizen(db)
+    now = datetime.now(UTC)
+    texts = [row[-1] for row in RECENT_DEMO]
+    already = db.scalar(
+        select(func.count(Complaint.id)).where(
+            Complaint.reporter_id == citizen.id,
+            Complaint.description.in_(texts),
+            Complaint.created_at >= now - timedelta(days=2),
+        )
+    )
+    added = 0
+    if not already:
+        wards = {w.number: w for w in db.scalars(select(Ward))}
+        numbers = sorted(wards)
+        officers = {u.department: u for u in db.scalars(select(User).where(User.role == "officer"))}
+        rng = random.Random()
+        for n, (category, ward_number, hours_ago, status, description) in enumerate(RECENT_DEMO):
+            ward = wards.get(ward_number) or wards[numbers[(ward_number - 1) % len(numbers)]]
+            complaint = create_complaint(
+                db,
+                reporter=citizen,
+                category=category,
+                lat=ward.center_lat + rng.uniform(-0.0025, 0.0025),
+                lng=ward.center_lng + rng.uniform(-0.0025, 0.0025),
+                description=description,
+                address=f"Near {ward.name}",
+                created_at=now - timedelta(hours=hours_ago, minutes=rng.randint(0, 50)),
+            )
+            attach_demo_photo(complaint, n)
+            rescore(complaint)
+            _demo_progress(db, complaint, status, officers)
+            added += 1
+    db.flush()  # sessions do not autoflush: the new reports' photos must be visible below
+
+    older = db.scalars(
+        select(Complaint)
+        .where(
+            Complaint.reporter_id == citizen.id,
+            Complaint.photo_path.is_(None),
+            Complaint.status.not_in(("closed", "rejected", "merged")),
+        )
+        .order_by(Complaint.id)
+    ).all()
+    given = sum(attach_demo_photo(complaint, i) for i, complaint in enumerate(older))
+    db.commit()
+    return added, given
+
+
 def seed(db: Session) -> tuple[int, int]:
     added_wards = 0
     for shape in geo.load_shapes():
@@ -161,11 +269,7 @@ def seed_demo(db: Session) -> int:
     """Sample complaints for trying the dashboard. Skipped if any complaints exist."""
     if db.scalar(select(func.count(Complaint.id))):
         return 0
-    citizen = db.scalar(select(User).where(User.phone == DEMO_CITIZEN_PHONE))
-    if citizen is None:
-        citizen = User(phone=DEMO_CITIZEN_PHONE, name="Demo Citizen", role="citizen", language="en")
-        db.add(citizen)
-        db.flush()
+    citizen = _demo_citizen(db)
 
     wards = {w.number: w for w in db.scalars(select(Ward))}
     officers = {u.department: u for u in db.scalars(select(User).where(User.role == "officer"))}
@@ -173,7 +277,9 @@ def seed_demo(db: Session) -> int:
     now = datetime.now(UTC)
 
     numbers = sorted(wards)
-    for category, ward_number, hours_ago, priority, status, description in DEMO_COMPLAINTS:
+    for n, (category, ward_number, hours_ago, priority, status, description) in enumerate(
+        DEMO_COMPLAINTS
+    ):
         # the sample list uses Kolhapur ward numbers; smaller councils wrap around
         ward = wards.get(ward_number) or wards[numbers[(ward_number - 1) % len(numbers)]]
         complaint = create_complaint(
@@ -187,13 +293,8 @@ def seed_demo(db: Session) -> int:
             created_at=now - timedelta(hours=hours_ago),
         )
         complaint.priority_score = priority  # stands in for the AI score until Phase 4
-        officer = officers.get(complaint.department)
-        if status in ("assigned", "in_progress") and officer:
-            update_complaint(db, complaint, officer, ComplaintUpdate(assigned_to_id=officer.id))
-        if status == "in_progress" and officer:
-            update_complaint(
-                db, complaint, officer, ComplaintUpdate(status="in_progress", note="Team on site")
-            )
+        attach_demo_photo(complaint, n)
+        _demo_progress(db, complaint, status, officers)
     db.commit()
     return len(DEMO_COMPLAINTS)
 
@@ -311,3 +412,6 @@ if __name__ == "__main__":
             print(f"Demo data: {seed_demo(session)} complaints added.")
         if "--history" in sys.argv:
             print(f"History: {seed_history(session)} past complaints added.")
+        if "--demo-photos" in sys.argv:
+            added, given = seed_demo_photos(session)
+            print(f"Demo photos: {added} recent reports added, {given} older reports got a photo.")

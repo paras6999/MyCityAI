@@ -1,10 +1,17 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from app.models import Complaint
 from tests.conftest import SEED_PASSWORD, auth_header
 from tests.test_complaints import RAJARAMPURI_2, citizen_token, staff_token, submit
 
 MAHADWAR = {"lat": "16.6979", "lng": "74.2215"}  # ward 7 (Mangalwar Peth)
+
+
+@pytest.fixture(autouse=True)
+def media_in_tmp(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.services.media.media_root", lambda: tmp_path)
 
 
 def get(client, token, path, **params):

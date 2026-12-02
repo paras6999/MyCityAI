@@ -74,6 +74,11 @@ Optional demo data (a demo citizen `+919800000001` and 17 sample complaints acro
 ```bash
 python -m app.seed --demo
 ```
+Sample complaints get a real photo for their category (`app/data/demo_photos`, credits in its `SOURCES.md`).
+On a server that already has data, add 11 recent reports with photos (once per two days) and give older open demo reports a photo:
+```bash
+python -m app.seed --demo-photos
+```
 Uploaded photos are saved under `MEDIA_DIR` (default `media/`, git-ignored) and served at `/media/...`.
 
 **Photo detection (YOLO, free, offline):**

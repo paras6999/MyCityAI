@@ -67,6 +67,11 @@
 - Who builds the police system in Phase 9?
 
 ## Log
+### 2026-12-03 — Demo photos + Gadhinglaj app channel
+- `python -m app.seed --demo-photos`: 11 recent demo reports (new / assigned / in progress) with real photos, and a photo for older open demo reports that had none. `--demo` now stores photos too. Photos: 11 picked by eye from civic-v1 test/valid (no watermarks or overlays), `app/data/demo_photos/SOURCES.md` lists source + licence (CC BY 4.0 / CC BY-SA 4.0 / MIT). No street-light, power, water-supply or stray-animal photos exist in civic-v1, so those reports stay without one.
+- Citizen app: EAS channel + branch `gadhinglaj` (live Gadhinglaj server). `app.config.js` + eas.json profile `gadhinglaj` (`APP_CITY=gadhinglaj`) build a separate APK "MyCityAI Gadhinglaj" (`in.mycityai.citizen.gadhinglaj`) that installs next to the Kagal app. Kagal stays on channel `preview`.
+- Publish: Kagal `eas update --branch preview --environment preview`; Gadhinglaj the same with `--branch gadhinglaj` and `APP_CITY=gadhinglaj EXPO_PUBLIC_API_URL=https://gadhinglaj.<host>/api/v1 EXPO_PUBLIC_CITY_NAME=Gadhinglaj` set in the shell (the local `.env` is Kagal's).
+
 ### 2026-12-03 — Audit fixes (API.md v0.1.22)
 - Full audit of officer / head / admin / ward rep / mayor / auditor dashboards and the citizen app, then fixed what it found.
 - OTP by SMS: `services/sms.py` (MSG91 or 2Factor, `SMS_PROVIDER` / `SMS_API_KEY` / `SMS_TEMPLATE`). With a provider the code is random; with `APP_ENV=production` and no provider OTP requests are refused (503). Live servers still run in development mode until an SMS account with DLT registration exists.
