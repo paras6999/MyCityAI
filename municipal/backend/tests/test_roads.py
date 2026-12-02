@@ -24,6 +24,18 @@ def kagal(monkeypatch):
     geo.geojson.cache_clear()
 
 
+@pytest.fixture
+def gadhinglaj(monkeypatch):
+    monkeypatch.setattr(city, "current", lambda: city.CITIES["gadhinglaj"])
+    roads.load_segments.cache_clear()
+    geo.load_shapes.cache_clear()
+    geo.geojson.cache_clear()
+    yield
+    roads.load_segments.cache_clear()
+    geo.load_shapes.cache_clear()
+    geo.geojson.cache_clear()
+
+
 def suggestions(client, username="officer.roads"):
     return client.get(
         "/api/v1/staff/road-suggestions", headers=auth_header(staff_token(client, username))
@@ -114,3 +126,25 @@ def test_kagal_complaints_get_kgl_numbers_and_road(kagal, client):
     ).json()
     assert detail["road"]["name"] == "Bazar Line Road"
     assert detail["location"]["ward_id"] is not None
+
+
+def test_gadhinglaj_profile_roads_and_wards(gadhinglaj, client):
+    body = client.get("/api/v1/city").json()
+    assert body["code"] == "GDJ" and body["town"] == "Gadhinglaj"
+    shapes = geo.load_shapes()
+    assert len(shapes) == 11 and sum(s.seats for s in shapes) == 22  # 2025 seat count
+    for shape in shapes:
+        assert geo.locate(*shape.center).number == shape.number
+
+    # two separate OpenStreetMap ways of Ranilaxmibai Peth are one road; Main Road is another
+    peth_a = roads.nearest_road(16.224252, 74.34712)
+    peth_b = roads.nearest_road(16.224224, 74.34799)
+    main = roads.nearest_road(16.223403, 74.350105)
+    assert peth_a.name == peth_b.name == "Ranilaxmibai Peth" and peth_a.key == peth_b.key
+    assert main.name == "Main Road" and main.key != peth_a.key
+    assert roads.nearest_road(16.5776, 74.3160) is None  # Kagal is far away
+
+
+def test_gadhinglaj_complaints_get_gdj_numbers(gadhinglaj, client):
+    out = submit(client, citizen_token(client), category="pothole", lat="16.224252", lng="74.34712")
+    assert out["code"].startswith("GDJ-")

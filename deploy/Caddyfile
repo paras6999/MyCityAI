@@ -7,6 +7,13 @@
 	}
 }
 
+(backend_gdj) {
+	@backend path /api/* /ws/* /media/*
+	handle @backend {
+		reverse_proxy backend-gdj:8000
+	}
+}
+
 # Municipal dashboard (staff) + API
 {$PUBLIC_HOST} {
 	encode zstd gzip
@@ -24,6 +31,27 @@ app.{$PUBLIC_HOST} {
 	import backend
 	handle {
 		root * /srv/citizen
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# Gadhinglaj Nagar Parishad: dashboard + API, and the citizen app in the browser
+gadhinglaj.{$PUBLIC_HOST} {
+	encode zstd gzip
+	import backend_gdj
+	handle {
+		root * /srv/dashboard-gdj
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+app.gadhinglaj.{$PUBLIC_HOST} {
+	encode zstd gzip
+	import backend_gdj
+	handle {
+		root * /srv/citizen-gdj
 		try_files {path} /index.html
 		file_server
 	}

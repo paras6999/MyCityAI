@@ -13,12 +13,17 @@ dc() { docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env "
 
 dc exec -T db pg_dump -U mycity -Fc mycity_municipal > "$dest/db-$stamp.dump"
 dc exec -T backend tar -cf - -C /data/media . > "$dest/media-$stamp.tar"
-sha256sum "$dest/db-$stamp.dump" "$dest/media-$stamp.tar" > "$dest/SHA256-$stamp.txt"
+# second council (Gadhinglaj), if it runs on this VM
+if dc ps --services --status running | grep -qx backend-gdj; then
+  dc exec -T db pg_dump -U mycity -Fc mycity_gadhinglaj > "$dest/db-gdj-$stamp.dump"
+  dc exec -T backend-gdj tar -cf - -C /data/media . > "$dest/media-gdj-$stamp.tar"
+fi
+sha256sum "$dest"/*-"$stamp".* > "$dest/SHA256-$stamp.txt"
 find "$dest" -name 'db-*.dump' -o -name 'media-*.tar' -o -name 'SHA256-*.txt' | while read -r f; do
   [ "$(find "$f" -mtime +"$KEEP_DAYS")" ] && rm -f "$f"
 done
 bucket=$(grep -s '^BACKUP_BUCKET=' deploy/.env | cut -d= -f2-)
 if [ -n "$bucket" ]; then
-  gcloud storage cp "$dest/db-$stamp.dump" "$dest/media-$stamp.tar" "$dest/SHA256-$stamp.txt" "$bucket/"
+  gcloud storage cp "$dest"/*-"$stamp".* "$bucket/"
 fi
 echo "$(date -u) backup $stamp ok"

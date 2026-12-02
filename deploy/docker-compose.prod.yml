@@ -23,6 +23,7 @@ services:
     build:
       context: ..
       dockerfile: deploy/backend.Dockerfile
+    image: mycityai-backend
     restart: unless-stopped
     depends_on:
       db:
@@ -35,6 +36,27 @@ services:
     volumes:
       - media:/data/media
       - model-cache:/root/.cache   # sentence-transformers model, downloaded on first use
+
+  # Second council on the same VM: Gadhinglaj Nagar Parishad. Same code and image, its own
+  # database, photos and web addresses (gadhinglaj.PUBLIC_HOST, app.gadhinglaj.PUBLIC_HOST).
+  backend-gdj:
+    build:
+      context: ..
+      dockerfile: deploy/backend.Dockerfile
+    image: mycityai-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      CITY: gadhinglaj
+      DATABASE_URL: postgresql+psycopg://mycity:${POSTGRES_PASSWORD}@db:5432/mycity_gadhinglaj
+      CORS_ORIGINS: https://gadhinglaj.${PUBLIC_HOST},https://app.gadhinglaj.${PUBLIC_HOST}
+      MEDIA_DIR: /data/media
+    volumes:
+      - media-gdj:/data/media
+      - model-cache:/root/.cache
 
   # Police control room: own database user, secrets (deploy/police.env) and web address.
   # Talks to the municipal backend only through the signed one-way bridge.
@@ -64,7 +86,7 @@ services:
     restart: unless-stopped
     depends_on:
       - backend
-      - police
+      - backend-gdj
     environment:
       PUBLIC_HOST: ${PUBLIC_HOST}
     ports:
@@ -78,6 +100,7 @@ services:
 volumes:
   pgdata:
   media:
+  media-gdj:
   model-cache:
   caddy-data:
   caddy-config:

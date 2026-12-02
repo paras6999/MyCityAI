@@ -4,6 +4,9 @@ complaint-number prefix and map centre. One deployment = one body (API.md §4.5)
 - `kmc`   Kolhapur Municipal Corporation: official 2025 prabhags (20 wards, 81 seats)
 - `kagal` Kagal Nagar Parishad: APPROXIMATE prabhags drawn by the team (10 x 2 seats) until the
           council gives its official map; roads from OpenStreetMap
+- `gadhinglaj` Gadhinglaj Nagar Parishad: APPROXIMATE prabhags (11 x 2 = 22 seats, the 2025
+          count) made with `python -m app.build_city_map` from OpenStreetMap roads, until the
+          council gives its official map
 """
 
 from dataclasses import dataclass
@@ -67,6 +70,23 @@ CITIES = {
         roads_file=DATA / "kagal_roads.geojson",
         wards_official=False,
         center=(16.5776, 74.3160),
+        zoom=14,
+    ),
+    "gadhinglaj": City(
+        key="gadhinglaj",
+        name="Gadhinglaj Nagar Parishad",
+        name_mr="गडहिंग्लज नगरपरिषद",
+        town="Gadhinglaj",
+        town_mr="गडहिंग्लज",
+        code="GDJ",
+        kind="council",
+        admin_name="Chief Officer (Mukhyadhikari)",
+        head_of_body="Nagaradhyaksha",
+        member="Nagarsevak",
+        wards_file=DATA / "gadhinglaj_wards.geojson",
+        roads_file=DATA / "gadhinglaj_roads.geojson",
+        wards_official=False,
+        center=(16.2229, 74.3479),
         zoom=14,
     ),
 }
