@@ -4,8 +4,9 @@ Run from municipal/backend:
     python -m app.seed          # official wards + staff accounts (81 ward reps)
     python -m app.seed --demo   # also a demo citizen and sample complaints
     python -m app.seed --history   # ~8 months of closed complaints for the charts / stats
-    python -m app.seed --demo-photos   # recent demo reports with photos (also on a server that
-                                       # already has data) + photos for older open demo reports
+    python -m app.seed --demo-photos   # recent demo reports filed like a citizen's (photo ->
+                                       # AI triage), also on a server that already has data;
+                                       # older open demo reports get a photo and the AI's check
     python -m app.seed --reset-demo   # wipe complaints/announcements, then --demo --history again
     python -m app.seed --reset-staff-passwords   # every staff login gets SEED_STAFF_PASSWORD
                                                  # (after copying a database to a new server)
@@ -23,6 +24,7 @@ from pathlib import Path
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
+from app.agents.orchestrator import run_triage
 from app.core import city
 from app.core.config import get_settings
 from app.core.constants import load_constants
@@ -38,9 +40,15 @@ from app.models import (
     Ward,
 )
 from app.schemas.complaint import ComplaintUpdate
-from app.services import geo
-from app.services.complaints import create_complaint, rescore, update_complaint
-from app.services.media import save_complaint_photo
+from app.services import geo, intake, live_photo, media
+from app.services.complaints import (
+    REROUTABLE,
+    add_event,
+    create_complaint,
+    rescore,
+    update_complaint,
+)
+from app.services.media import mime_for, save_complaint_photo
 
 # Wards: the 20 official KMC 2025 prabhags (app/data/kolhapur_wards.geojson, services/geo.py).
 # Each has 4 corporators (ward 20: 5) -> ward rep accounts wardrep.<n> (seat 1) and
@@ -187,9 +195,124 @@ def _demo_progress(db: Session, complaint: Complaint, status: str, officers: dic
         )
 
 
-def seed_demo_photos(db: Session) -> tuple[int, int]:
-    """(new recent reports, older reports given a photo). Recent reports are added once per two
-    days; older open demo reports without a photo get one for their category."""
+def _backdate_events(db: Session, complaint: Complaint) -> None:
+    """Timeline events are stamped "now"; a backdated demo report's own events move to its time."""
+    db.flush()
+    for event in db.scalars(
+        select(TimelineEvent).where(TimelineEvent.complaint_id == complaint.id)
+    ):
+        event.created_at = complaint.created_at
+
+
+def file_demo_report(
+    db: Session,
+    citizen: User,
+    photo: Path,
+    *,
+    lat: float,
+    lng: float,
+    description: str,
+    address: str,
+    when: datetime,
+) -> tuple[Complaint, Complaint | None]:
+    """File a demo report the way the citizen app does: a camera photo taken on the spot,
+    no category chosen, so the AI triage (YOLO, CLIP, keywords) decides. Caller commits."""
+    image = photo.read_bytes()
+    accuracy_m = 8.0
+    check = live_photo.check_live_photo(
+        image,
+        lat=lat,
+        lng=lng,
+        captured_at=when - timedelta(minutes=1),
+        accuracy_m=accuracy_m,
+        capture_source="camera",
+        now=when,
+    )
+    complaint, merged_into = intake.file_complaint(
+        db,
+        citizen,
+        image=image,
+        extension="jpg",
+        lat=lat,
+        lng=lng,
+        photo_check=check,
+        description=description,
+        address=address,
+        accuracy_m=accuracy_m,
+        created_at=when,
+    )
+    _backdate_events(db, complaint)
+    rescore(complaint)  # it has been waiting since `when`
+    return complaint, merged_into
+
+
+def triage_demo_reports(db: Session) -> list[tuple[Complaint, str]]:
+    """Demo reports stored before demo data went through the AI (photo but no `ai`): run the
+    triage a citizen's photo gets and keep its result. A report nobody has started on moves to
+    the AI's category (as if filed with it); one already in progress keeps its own.
+    Returns (report, category before). Caller commits."""
+    citizen = _demo_citizen(db)
+    reports = db.scalars(
+        select(Complaint)
+        .where(Complaint.reporter_id == citizen.id, Complaint.photo_path.is_not(None))
+        .order_by(Complaint.id)
+    ).all()
+    done = []
+    for complaint in (c for c in reports if not c.ai):
+        path = media.media_root() / complaint.photo_path
+        if not path.is_file():
+            continue
+        triage = run_triage(
+            db,
+            image=path.read_bytes(),
+            mime_type=mime_for(path.suffix.lstrip(".")),
+            description=complaint.description,
+            lat=complaint.lat,
+            lng=complaint.lng,
+        )  # its duplicate check finds the report itself: ignored
+        before = complaint.category
+        complaint.ai = triage.ai_info
+        complaint.embedding = triage.embedding
+        note = f"AI: {triage.category} ({round(100 * triage.confidence)}% confident)"
+        if triage.category != before and complaint.status in REROUTABLE:
+            note += f"; re-filed from {before}"
+            if triage.department != complaint.department:
+                complaint.assigned_to_id = None
+                if complaint.status == "assigned":
+                    complaint.status = "new"
+                    add_event(
+                        db,
+                        complaint,
+                        "status_changed",
+                        from_status="assigned",
+                        to_status="new",
+                        note="Moved to another department",
+                    )
+            complaint.category = triage.category
+            complaint.department = triage.department
+        created = db.scalar(
+            select(func.min(TimelineEvent.created_at)).where(
+                TimelineEvent.complaint_id == complaint.id
+            )
+        )
+        db.add(
+            TimelineEvent(
+                complaint_id=complaint.id,
+                type="classified",
+                note=note,
+                created_at=created or complaint.created_at,
+            )
+        )
+        rescore(complaint)
+        done.append((complaint, before))
+    return done
+
+
+def seed_demo_photos(db: Session, places: int | None = None) -> tuple[int, int, int]:
+    """(new recent reports, older reports given a photo, reports run through the AI).
+    Recent reports are filed like a citizen's, once per two days; older open demo reports
+    without a photo get one for their category; demo reports never checked by the AI are.
+    `places` fixes the random spots (tests)."""
     citizen = _demo_citizen(db)
     now = datetime.now(UTC)
     texts = [row[4] for row in RECENT_DEMO]
@@ -205,24 +328,27 @@ def seed_demo_photos(db: Session) -> tuple[int, int]:
         wards = {w.number: w for w in db.scalars(select(Ward))}
         numbers = sorted(wards)
         officers = {u.department: u for u in db.scalars(select(User).where(User.role == "officer"))}
-        rng = random.Random()
-        for n, (category, ward_number, hours_ago, status, description, photo) in enumerate(
+        rng = random.Random(places)
+        # the row's category only picks the photo: the AI files the report
+        for n, (category, ward_number, hours_ago, status, description, name) in enumerate(
             RECENT_DEMO
         ):
+            photo = demo_photo(category, n, name)
+            if photo is None:
+                continue
             ward = wards.get(ward_number) or wards[numbers[(ward_number - 1) % len(numbers)]]
-            complaint = create_complaint(
+            complaint, merged_into = file_demo_report(
                 db,
-                reporter=citizen,
-                category=category,
+                citizen,
+                photo,
                 lat=ward.center_lat + rng.uniform(-0.0025, 0.0025),
                 lng=ward.center_lng + rng.uniform(-0.0025, 0.0025),
                 description=description,
                 address=f"Near {ward.name}",
-                created_at=now - timedelta(hours=hours_ago, minutes=rng.randint(0, 50)),
+                when=now - timedelta(hours=hours_ago, minutes=rng.randint(0, 50)),
             )
-            attach_demo_photo(complaint, n, photo)
-            rescore(complaint)
-            _demo_progress(db, complaint, status, officers)
+            if merged_into is None:
+                _demo_progress(db, complaint, status, officers)
             added += 1
     db.flush()  # sessions do not autoflush: the new reports' photos must be visible below
 
@@ -236,8 +362,10 @@ def seed_demo_photos(db: Session) -> tuple[int, int]:
         .order_by(Complaint.id)
     ).all()
     given = sum(attach_demo_photo(complaint, i) for i, complaint in enumerate(older))
+    db.flush()
+    triaged = len(triage_demo_reports(db))
     db.commit()
-    return added, given
+    return added, given, triaged
 
 
 def seed(db: Session) -> tuple[int, int]:
@@ -429,5 +557,8 @@ if __name__ == "__main__":
         if "--history" in sys.argv:
             print(f"History: {seed_history(session)} past complaints added.")
         if "--demo-photos" in sys.argv:
-            added, given = seed_demo_photos(session)
-            print(f"Demo photos: {added} recent reports added, {given} older reports got a photo.")
+            added, given, triaged = seed_demo_photos(session)
+            print(
+                f"Demo photos: {added} recent reports filed through the AI, "
+                f"{given} older reports got a photo, {triaged} older reports checked by the AI."
+            )

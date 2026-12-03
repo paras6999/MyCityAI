@@ -24,9 +24,9 @@ from app.schemas.complaint import (
     Status,
     TimelineEventOut,
 )
-from app.services import announcements, fairness, live_photo
+from app.services import announcements, fairness, intake, live_photo
 from app.services import complaints as service
-from app.services.media import mime_for, read_image, save_complaint_photo
+from app.services.media import mime_for, read_image
 from app.services.realtime import hub
 
 router = APIRouter(prefix="/citizen", tags=["citizen"])
@@ -133,57 +133,20 @@ def submit_complaint(
         capture_source=capture_source,
     )
     live_photo.enforce(check)
-    description = _clean(description)
-    triage = run_triage(
+    complaint, original = intake.file_complaint(
         db,
+        user,
         image=data,
-        mime_type=mime_for(extension),
-        description=description,
+        extension=extension,
         lat=lat,
         lng=lng,
-        chosen_category=category,
-    )
-    # Citizens whose earlier complaints were confirmed false go a little lower in the queue
-    reporter_trust = fairness.trust(db, user.id)
-    priority = triage.priority
-    ai_info = triage.ai_info
-    if reporter_trust["score"] < fairness.LOW_TRUST:
-        priority = max(0, priority - service.LOW_TRUST_PENALTY)
-        ai_info = {**(ai_info or {}), "reporter_trust": reporter_trust["score"]}
-    complaint = service.create_complaint(
-        db,
-        reporter=user,
-        category=triage.category,
-        lat=lat,
-        lng=lng,
-        description=description,
+        photo_check=check,
+        description=_clean(description),
         address=_clean(address),
-        language=language or user.language,
-        priority=priority,
-        ai=ai_info,
-        embedding=triage.embedding,
+        category=category,
+        language=language,
         accuracy_m=location_accuracy_m,
     )
-    complaint.photo_meta = check.to_json()
-    # Stored and served without EXIF (exact GPS, phone model): privacy.
-    stored = live_photo.strip_metadata(data, extension)
-    complaint.photo_path = save_complaint_photo(complaint.id, "photo", stored, extension)
-
-    original = db.get(Complaint, triage.duplicate_id) if triage.duplicate_id else None
-    if original is not None:
-        service.merge_into(db, complaint, original)
-    else:
-        # same problem reported again near a rejected complaint -> ward rep checks the rejection
-        fairness.check_rereports(db, complaint)
-        # e.g. "no water" during an announced shutdown: tell the citizen right away.
-        explained = announcements.explaining(db, complaint.category, complaint.ward_id)
-        if explained is not None:
-            language = complaint.language
-            note = (
-                f"{announcements.text_in(explained.title, language)}: "
-                f"{announcements.text_in(explained.message, language)}"
-            )
-            service.add_event(db, complaint, "auto_reply", note=note)
     db.commit()
     db.refresh(complaint)
 

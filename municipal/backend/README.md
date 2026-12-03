@@ -79,6 +79,7 @@ On a server that already has data, add 11 recent reports with photos (once per t
 ```bash
 python -m app.seed --demo-photos
 ```
+The recent reports are filed like a citizen's (`app/services/intake.py`, the same code as `POST /citizen/complaints`): the photo and description go through the AI triage (YOLO → CLIP → Gemini if configured → keywords) with no category chosen, so the AI picks the category, priority and summary, and duplicates are merged. Older demo reports that have a photo but no AI result get the same check; one that nobody has started on moves to the AI's category.
 Uploaded photos are saved under `MEDIA_DIR` (default `media/`, git-ignored) and served at `/media/...`.
 
 **Photo detection (YOLO, free, offline):**
