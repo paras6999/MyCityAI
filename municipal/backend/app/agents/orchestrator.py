@@ -83,7 +83,7 @@ def analyze(state: TriageState) -> dict[str, Any]:
     elif ai is not None:
         category, confidence = ai.category, ai.confidence
     elif clip_pick:
-        category, confidence = clip_pick, round(seen.civic_score, 2)
+        category, confidence = clip_pick, round(seen.category_score, 2)
     else:
         category, confidence = fallback.classify_text(description)
 

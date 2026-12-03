@@ -108,13 +108,15 @@ def test_certificate_photo_is_flagged_and_gets_low_priority(client, monkeypatch)
 
 
 def test_clip_category_is_used_when_nobody_else_knows_and_gemini_is_not_paid(client, monkeypatch):
-    scene(monkeypatch, SceneResult(True, 0.93, "garbage", "garbage"))
+    scene(monkeypatch, SceneResult(True, 0.98, "garbage", "garbage", category_score=0.62))
     gemini_calls = []
     monkeypatch.setattr("app.agents.gemini.analyze_issue", lambda *args: gemini_calls.append(args))
     complaint = submit(client, citizen_token(client), description="please look")
     ai = staff_ai(client, complaint, "officer.waste")
     assert complaint["category"] == "garbage"
     assert ai["model"] == "clip" and ai["is_civic_issue"] is True
+    # how sure CLIP is of the category, not that the photo shows some civic problem
+    assert ai["category_confidence"] == 0.62
     assert gemini_calls == []
 
 

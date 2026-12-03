@@ -53,6 +53,7 @@ class SceneResult:
     civic_score: float  # 0-1: share of CLIP's belief on the civic descriptions
     label: str  # best matching description key, e.g. "pothole" or "document"
     category: str | None  # civic category CLIP suggests, if confident enough
+    category_score: float = 0.0  # 0-1: CLIP's belief in that category's description
 
     def to_json(self) -> dict[str, Any]:
         return {"civic": self.is_civic, "civic_score": round(self.civic_score, 2),
@@ -111,6 +112,7 @@ def classify(image: bytes) -> SceneResult | None:
         civic_score=civic_score,
         label=labels[best],
         category=category if confident and category != "other" else None,
+        category_score=float(probs[best_civic]),
     )
 
 
