@@ -67,6 +67,11 @@
 - Who builds the police system in Phase 9?
 
 ## Log
+### 2026-12-03 — AI summary from every free model
+- `ai.summary` is now filled for every model, not only Gemini / YOLO (`orchestrator.describe`): YOLO "Garbage detected in the photo by our model (61% confidence)" (no more "A garbage"; several finds "in 2 places"), CLIP "Photo looks like <its description> (72% match, our photo check)", keywords "Category from the description ("pipeline", "burst"); the photo models were not sure", citizen's own choice "Category chosen by the citizen" (+ what YOLO saw, if anything else).
+- Dashboard queue: the second line shows the citizen's description unless Gemini / Utilities wrote the summary (our template lines only repeat the category). Keyword-model hint reworded.
+- Live: summaries rewritten for existing complaints (stored AI data, no new model run).
+- API.md §3.4 still says `ai.summary` is Gemini-only and lists no `clip` model: needs the user's OK to update.
 ### 2026-12-03 — Demo reports go through the AI like a citizen's
 - New `app/services/intake.py` `file_complaint`: triage → trust penalty → complaint → photo (EXIF stripped) → merge / re-report check / announcement reply. `POST /citizen/complaints` keeps the checks (blocked, daily limit, in city, live photo) and calls it; behaviour unchanged.
 - `--demo-photos` files its 11 recent reports through `file_demo_report` (camera photo, 8 m GPS, no category chosen), so YOLO / CLIP / keywords pick the category; then backdates the report and its own events. Older demo reports with a photo but no `ai` get `triage_demo_reports` (AI result stored; moved to the AI's category only while new / assigned / reopened).

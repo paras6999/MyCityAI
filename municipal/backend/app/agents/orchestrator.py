@@ -58,6 +58,26 @@ def detect_objects(state: TriageState) -> dict[str, Any]:
     return {"detections": vision.detect(state["image"])}
 
 
+def describe(
+    category: str,
+    *,
+    chosen: bool,
+    detections: list[vision.Detection],
+    clip_score: float | None,
+    description: str | None,
+) -> str:
+    """One line for officers on how the free models found the category (Gemini writes its own)."""
+    seen = vision.summarize(category, detections)
+    if seen:
+        return seen
+    if chosen:
+        other = vision.summarize(detections[0].category, detections) if detections else None
+        return "Category chosen by the citizen" + (f". {other}" if other else "")
+    if clip_score is not None:
+        return photo_check.summarize(category, clip_score)
+    return fallback.summarize(category, description)
+
+
 def analyze(state: TriageState) -> dict[str, Any]:
     description = state.get("description")
     chosen = state.get("chosen_category")
@@ -121,7 +141,15 @@ def analyze(state: TriageState) -> dict[str, Any]:
         "category": category,
         "confidence": confidence,
         "severity": severity,
-        "summary": ai.summary if ai else vision.summarize(category, detections),
+        "summary": ai.summary
+        if ai
+        else describe(
+            category,
+            chosen=bool(chosen),
+            detections=detections,
+            clip_score=seen.category_score if model == "clip" else None,
+            description=description,
+        ),
         "detected_objects": objects,
         "sensitive_location": bool(ai and ai.sensitive_location)
         or fallback.mentions_sensitive_place(description),

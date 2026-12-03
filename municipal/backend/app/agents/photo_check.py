@@ -116,6 +116,12 @@ def classify(image: bytes) -> SceneResult | None:
     )
 
 
+def summarize(category: str, score: float) -> str:
+    """Short English summary when CLIP picked the category (no object was detected)."""
+    looks_like = CIVIC.get(category, category.replace("_", " ")).removeprefix("a photo of ")
+    return f"Photo looks like {looks_like} ({round(score * 100)}% match, our photo check)"
+
+
 def preload() -> None:
     """Load CLIP in the background so the first complaint isn't slow."""
     if get_settings().scene_check_enabled:

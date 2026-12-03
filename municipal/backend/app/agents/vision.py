@@ -192,10 +192,11 @@ def summarize(category: str, detections: list[Detection]) -> str | None:
     matching = [d for d in detections if d.category == category]
     if not matching:
         return None
-    name = category.replace("_", " ")
-    count = f"{len(matching)} {name}s" if len(matching) > 1 else f"A {name}"
+    # "Garbage detected in 2 places": no articles or plurals, which fail for most categories
+    name = category.replace("_", " ").capitalize()
+    where = f"in {len(matching)} places in the photo" if len(matching) > 1 else "in the photo"
     best = round(max(d.confidence for d in matching) * 100)
-    return f"{count} detected in the photo by our model ({best}% confidence)"
+    return f"{name} detected {where} by our model ({best}% confidence)"
 
 
 def severity_from(category: str, detections: list[Detection]) -> int:

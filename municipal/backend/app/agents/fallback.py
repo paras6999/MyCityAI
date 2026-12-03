@@ -70,5 +70,15 @@ def classify_text(description: str | None) -> tuple[str, float]:
     return best, (0.5 if hits else 0.2)
 
 
+def summarize(category: str, description: str | None) -> str:
+    """Short English summary when the description's words decided the category."""
+    text = (description or "").lower()
+    words = [word for word in KEYWORDS.get(category, []) if word in text][:3]
+    if not words:
+        return "The photo models and the description did not make the problem clear"
+    mentioned = ", ".join(f'"{word}"' for word in words)
+    return f"Category from the description ({mentioned}); the photo models were not sure"
+
+
 def mentions_sensitive_place(description: str | None) -> bool:
     return bool(_SENSITIVE.search((description or "").lower()))

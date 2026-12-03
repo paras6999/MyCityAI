@@ -290,7 +290,7 @@
     "gemini": "Gemini",
     "keywords": "Keyword match",
     "geminiHint": "Photo and description analysed by Google Gemini",
-    "keywordsHint": "AI was unavailable; category guessed from keywords",
+    "keywordsHint": "No photo model was sure: category chosen by the citizen or found from words in the description",
     "confidence": "Category confidence",
     "severity": "Severity",
     "objects": "Seen in photo",

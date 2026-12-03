@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { type ComplaintFilters, listComplaints } from '../api/complaints'
-import { CATEGORIES, type Category, STATUSES, type Status } from '../api/types'
+import { type AiInfo, CATEGORIES, type Category, STATUSES, type Status } from '../api/types'
 import { EscalationBadge } from '../components/EscalationBadge'
 import { ExportButtons } from '../components/ExportButtons'
 import { ReminderBadge } from '../components/ReminderBadge'
@@ -17,6 +17,14 @@ import { useWards } from '../hooks/useWards'
 import { formatDateTime, wardLabel } from '../lib/format'
 
 const PAGE_SIZE = 20
+
+/** Gemini and the Utilities agent write a real summary; our photo / keyword models' line mostly
+ *  repeats the category, so for those the queue keeps the citizen's own words. */
+function queueLine(complaint: { description: string | null; ai: AiInfo | null }) {
+  const ai = complaint.ai
+  const ownLine = ai?.model === 'gemini' || ai?.model === 'utilities'
+  return (ownLine ? ai?.summary : null) ?? complaint.description ?? ai?.summary
+}
 
 /**
  * AI-sorted complaint queue. The backend already limits results to what the user may see
@@ -293,7 +301,7 @@ export function ComplaintQueuePage({
                     <td className="max-w-72 px-4 py-3">
                       <div className="font-medium">{t(`category.${complaint.category}`)}</div>
                       <div className="truncate text-xs text-muted">
-                        {complaint.ai?.summary ?? complaint.description}
+                        {queueLine(complaint)}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-xs">

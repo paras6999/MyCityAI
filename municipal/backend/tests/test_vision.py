@@ -138,7 +138,7 @@ def test_yolo_found_it_so_gemini_is_not_paid_for(client, monkeypatch):
     assert calls == []  # GEMINI_MODE=fallback: our free model already knows
     assert (
         complaint["ai"]["summary"]
-        == "2 potholes detected in the photo by our model (90% confidence)"
+        == "Pothole detected in 2 places in the photo by our model (90% confidence)"
     )
 
 

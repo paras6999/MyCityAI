@@ -117,6 +117,9 @@ def test_clip_category_is_used_when_nobody_else_knows_and_gemini_is_not_paid(cli
     assert ai["model"] == "clip" and ai["is_civic_issue"] is True
     # how sure CLIP is of the category, not that the photo shows some civic problem
     assert ai["category_confidence"] == 0.62
+    assert ai["summary"] == (
+        "Photo looks like garbage or trash lying on a street (62% match, our photo check)"
+    )
     assert gemini_calls == []
 
 

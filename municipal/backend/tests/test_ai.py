@@ -133,6 +133,29 @@ def test_gemini_mode_off_never_calls_gemini(client, monkeypatch):
 
     assert calls == []
     assert complaint["category"] == "garbage"  # free keyword rules
+    assert complaint["ai"]["summary"] == (
+        'Category from the description ("garbage"); the photo models were not sure'
+    )
+
+
+def test_summary_says_how_the_category_was_found():
+    from app.agents.orchestrator import describe
+    from app.agents.vision import Detection
+
+    tree = Detection("fallen_tree", "tree", 0.68, [0.1, 0.1, 0.9, 0.9], "yolo")
+    common = {"detections": [], "clip_score": None, "description": "please check"}
+    assert describe("pothole", chosen=True, **common) == "Category chosen by the citizen"
+    assert describe("pothole", chosen=True, **{**common, "detections": [tree]}) == (
+        "Category chosen by the citizen. "
+        "Fallen tree detected in the photo by our model (68% confidence)"
+    )
+    assert describe("other", chosen=False, **common) == (
+        "The photo models and the description did not make the problem clear"
+    )
+    pipe = {**common, "description": "Water pipeline burst, water wasting"}
+    assert describe("pipeline_burst", chosen=False, **pipe) == (
+        'Category from the description ("burst", "pipeline"); the photo models were not sure'
+    )
 
 
 def test_same_photo_is_sent_to_gemini_only_once(monkeypatch):
